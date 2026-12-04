@@ -479,6 +479,21 @@ SELECT * FROM (VALUES
 WHERE NOT EXISTS (SELECT 1 FROM public.nav_items);
 
 
+-- Email settings rows edited in Admin → Email (values filled in from the admin panel)
+INSERT INTO public.app_config (key, value, is_secret, is_locked, category, description) VALUES
+  ('EMAIL_PROVIDER',      'gmail',                         false, true, 'email', 'gmail | resend | none'),
+  ('EMAIL_NOTIFY_TO',     'muhammadshah.10226@gmail.com',  false, true, 'email', 'Inbox that receives contact-form notifications'),
+  ('GMAIL_USER_EMAIL',    'muhammadshah.10226@gmail.com',  false, true, 'email', 'Gmail address the notification is sent from'),
+  ('GMAIL_CLIENT_ID',     '',                              false, true, 'email', 'Google Cloud OAuth client ID'),
+  ('GMAIL_CLIENT_SECRET', '',                              true,  true, 'email', 'Google Cloud OAuth client secret'),
+  ('GMAIL_REFRESH_TOKEN', '',                              true,  true, 'email', 'OAuth refresh token from OAuth Playground'),
+  ('EMAIL_FROM_ADDRESS',  '',                              false, true, 'email', 'Resend: sender on your verified domain'),
+  ('EMAIL_FROM_NAME',     'Muhammad Shah',                 false, true, 'email', 'Sender display name'),
+  ('EMAIL_REPLY_TO',      '',                              false, true, 'email', 'Optional fixed Reply-To (default: the visitor)'),
+  ('EMAIL_API_KEY',       '',                              true,  true, 'email', 'Resend API key (re_...)')
+ON CONFLICT (key) DO NOTHING;
+
+
 -- ---------------------------------------------------------------------
 -- 16. If your admin user ALREADY existed before this script ran,
 --     the trigger didn't fire for it — this line grants admin anyway.

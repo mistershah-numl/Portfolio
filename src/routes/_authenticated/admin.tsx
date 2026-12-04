@@ -1524,10 +1524,10 @@ function EmailTab() {
             <ol className="list-decimal ml-5 mt-2 space-y-1.5 text-muted-foreground">
               <li>Go to <a className="underline" href="https://console.cloud.google.com/" target="_blank" rel="noreferrer">console.cloud.google.com</a> → create/select a project.</li>
               <li><strong>APIs &amp; Services → Library</strong> → enable <em>Gmail API</em>.</li>
-              <li><strong>OAuth consent screen</strong> → External → fill app name + your email → add yourself as a Test user.</li>
+              <li><strong>OAuth consent screen</strong> → External → fill app name + your email. Then click <strong>Publish app</strong> (status "In production") — if it stays in "Testing", the refresh token <strong>expires after 7 days</strong> and emails silently stop.</li>
               <li><strong>Credentials → Create Credentials → OAuth Client ID</strong> → type <em>Web application</em>. Add authorized redirect URI: <code className="bg-muted px-1 rounded">https://developers.google.com/oauthplayground</code>. Copy the <strong>Client ID</strong> and <strong>Client Secret</strong> into the fields above.</li>
               <li>Open <a className="underline" href="https://developers.google.com/oauthplayground/" target="_blank" rel="noreferrer">OAuth Playground</a> → gear icon (top-right) → tick <em>Use your own OAuth credentials</em> → paste Client ID + Secret.</li>
-              <li>In the left panel, scroll to <strong>Gmail API v1</strong> → tick <code className="bg-muted px-1 rounded">https://mail.google.com/</code> → click <em>Authorize APIs</em> → sign in with the Gmail you want to send from.</li>
+              <li>In the left panel, scroll to <strong>Gmail API v1</strong> → tick <code className="bg-muted px-1 rounded">https://www.googleapis.com/auth/gmail.send</code> (send-only) → click <em>Authorize APIs</em> → sign in with the Gmail you want to send from. If Google warns "app isn't verified", click <em>Advanced → Go to (your app)</em> — it's your own app.</li>
               <li>Click <em>Exchange authorization code for tokens</em> → copy the <strong>Refresh token</strong> into the field above.</li>
               <li>Enter that same Gmail address as <code className="bg-muted px-1 rounded">GMAIL_USER_EMAIL</code>. Save. Done.</li>
             </ol>

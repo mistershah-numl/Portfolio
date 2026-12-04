@@ -10,6 +10,18 @@ export default defineConfig(({ command, mode }) => {
   // Expose VITE_* variables to both the browser and the server (SSR) bundle.
   // Only VITE_-prefixed (public) values are inlined — secrets stay in process.env.
   const publicEnv = loadEnv(mode, process.cwd(), "VITE_");
+  // Fail a Vercel deploy loudly if the browser-side Supabase settings are missing,
+  // instead of shipping a site whose admin panel can't connect.
+  if (command === "build" && process.env.VERCEL) {
+    const missing = ["VITE_SUPABASE_URL", "VITE_SUPABASE_PUBLISHABLE_KEY"].filter((k) => !publicEnv[k]?.trim());
+    if (missing.length) {
+      throw new Error(
+        `Missing ${missing.join(", ")} at build time. Add them in Vercel → Settings → Environment Variables ` +
+          `(tick Production + Preview), then redeploy without build cache.`,
+      );
+    }
+  }
+
   const define = Object.fromEntries(
     Object.entries(publicEnv).map(([key, value]) => [`import.meta.env.${key}`, JSON.stringify(value)]),
   );

@@ -53,10 +53,11 @@ export function ContactDialog({ open, onOpenChange, initialSubject }: { open: bo
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="text-2xl gradient-text">Let's Work Together</DialogTitle>
-          <DialogDescription>Tell me about your project and let's create something amazing together.</DialogDescription>
+      <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto rounded-2xl border-line bg-background p-7 sm:p-9">
+        <DialogHeader className="text-left">
+          <span className="mb-1 font-mono text-[11px] uppercase tracking-[0.16em] text-brand-text">New project</span>
+          <DialogTitle className="text-3xl font-medium tracking-[-0.035em] sm:text-4xl">Let's work <em className="font-serif font-normal italic">together</em></DialogTitle>
+          <DialogDescription className="text-[15px]">Tell me about your project — I usually reply within a day.</DialogDescription>
         </DialogHeader>
         <form onSubmit={onSubmit} className="space-y-4">
           <div className="grid sm:grid-cols-2 gap-4">
@@ -90,7 +91,7 @@ export function ContactDialog({ open, onOpenChange, initialSubject }: { open: bo
           </div>
           <div><Label htmlFor="subject">Subject *</Label><Input id="subject" name="subject" required defaultValue={initialSubject ?? ""} placeholder="E-commerce Website Development" /></div>
           <div><Label htmlFor="details">Project Details *</Label><Textarea id="details" name="details" required rows={5} placeholder="Please provide detailed information about your project..." /></div>
-          <Button type="submit" disabled={loading} className="w-full gradient-bg text-primary-foreground border-0 gap-2" size="lg">
+          <Button type="submit" disabled={loading} className="h-12 w-full gap-2 rounded-full border-0 bg-brand text-[15px] font-medium text-brand-ink hover:bg-brand/90" size="lg">
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             Send Message
           </Button>

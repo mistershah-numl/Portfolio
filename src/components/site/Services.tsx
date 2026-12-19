@@ -1,72 +1,69 @@
-import { motion } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { CheckCircle, MessageSquare, Globe, Coins, Shield, FileCode } from "lucide-react";
+import { ArrowUpRight, Globe, Coins, Shield, FileCode, Link2, type LucideIcon } from "lucide-react";
 import { servicesQuery } from "@/lib/site-data";
+import { Container, Em, Reveal, SectionHeader, pad2 } from "./primitives";
 
-const iconMap: Record<string, typeof Globe> = { globe: Globe, coins: Coins, shield: Shield, file: FileCode, link: Coins };
+const ICONS: Record<string, LucideIcon> = { globe: Globe, coins: Coins, shield: Shield, file: FileCode, link: Link2 };
 
-export function Services({ onQuote }: { onQuote: (title?: string) => void }) {
+export function Services({ onQuote, n }: { onQuote: (title?: string) => void; n?: number }) {
   const { data: services = [] } = useQuery(servicesQuery);
+  if (!services.length) return null;
 
   return (
-    <motion.section id="services" className="py-20 px-6 lg:px-4"
-      initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} transition={{ duration: 0.8 }} viewport={{ once: true }}
-    >
-      <div className="container mx-auto px-6 lg:px-4">
-        <motion.h2
-          className="text-4xl font-bold text-center mb-16 bg-gradient-to-r from-slate-900 to-orange-900 dark:from-white dark:to-orange-300 bg-clip-text text-transparent"
-          initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} viewport={{ once: true }}
-        >Professional Services</motion.h2>
+    <section id="services" className="py-24 sm:py-32">
+      <Container>
+        <SectionHeader n={n} label="Services" title={<>How I can <Em>help</Em> you</>} />
 
-        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
-          {services.map((service, index) => {
-            const Icon = iconMap[service.icon] ?? Globe;
+        <div className="border-t border-line">
+          {services.map((sv, i) => {
+            const Icon = ICONS[sv.icon] ?? Globe;
             return (
-              <motion.div key={service.id}
-                initial={{ opacity: 0, y: 50 }} whileInView={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.1, duration: 0.8 }} viewport={{ once: true }}
-                whileHover={{ y: -10 }} className="group"
-              >
-                <Card className="text-center p-8 h-full bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm border-slate-200 dark:border-slate-700 hover:shadow-2xl transition-all duration-500 group-hover:border-blue-300 dark:group-hover:border-cyan-400 relative overflow-hidden">
-                  <div className="absolute inset-0 bg-gradient-to-br from-blue-600/5 to-purple-600/5 dark:from-cyan-600/10 dark:to-purple-600/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                  <div className="relative z-10">
-                    <motion.div whileHover={{ scale: 1.1, rotate: 5 }} transition={{ duration: 0.3 }}>
-                      <Icon className="w-16 h-16 text-blue-600 dark:text-cyan-400 mx-auto mb-6" />
-                    </motion.div>
-                    <h3 className="text-xl font-semibold mb-4 text-slate-800 dark:text-white">{service.title}</h3>
-                    <p className="text-slate-600 dark:text-slate-300 mb-6">{service.description}</p>
-
-                    <div className="space-y-2 mb-6">
-                      {service.features.map((f, i) => (
-                        <div key={i} className="flex items-center justify-center gap-2 text-sm text-slate-600 dark:text-slate-300">
-                          <CheckCircle className="w-4 h-4 text-green-600 dark:text-green-400" /> {f}
-                        </div>
-                      ))}
+              <Reveal key={sv.id} delay={i * 0.05}>
+                <div className="group relative grid grid-cols-1 gap-6 border-b border-line py-10 lg:grid-cols-12 lg:gap-8 lg:py-12">
+                  <div className="flex items-start gap-5 lg:col-span-5">
+                    <span className="pt-2 font-mono text-[12px] text-muted-foreground">{pad2(i + 1)}</span>
+                    <div>
+                      <h3 className="text-[clamp(1.6rem,3vw,2.4rem)] font-medium leading-[1.05] tracking-[-0.035em] transition-colors duration-300 group-hover:text-brand-text">
+                        {sv.title}
+                      </h3>
+                      {sv.starting_price && (
+                        <p className="mt-3 font-mono text-[12px] uppercase tracking-[0.14em] text-muted-foreground">
+                          From <span className="text-foreground">{sv.starting_price}</span>
+                        </p>
+                      )}
                     </div>
-
-                    {service.starting_price && (
-                      <div className="text-lg font-semibold text-blue-600 dark:text-blue-400 mb-6">
-                        Starting at {service.starting_price}
-                      </div>
-                    )}
-
-                    <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-                      <Button
-                        className="w-full bg-gradient-to-r from-blue-600 to-purple-600 dark:from-cyan-400 dark:to-purple-400 hover:from-blue-700 hover:to-purple-700 dark:hover:from-cyan-600 dark:hover:to-purple-600 text-white opacity-0 group-hover:opacity-100 transition-all duration-300"
-                        onClick={() => onQuote(service.title)}
-                      >
-                        <MessageSquare className="w-4 h-4 mr-2" /> Get Quote
-                      </Button>
-                    </motion.div>
                   </div>
-                </Card>
-              </motion.div>
+
+                  <div className="lg:col-span-5">
+                    <p className="max-w-lg text-[16px] leading-relaxed text-muted-foreground">{sv.description}</p>
+                    {sv.features.length > 0 && (
+                      <ul className="mt-5 grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
+                        {sv.features.map((f, k) => (
+                          <li key={k} className="flex items-center gap-2.5 text-[14px]">
+                            <span className="h-1 w-1 shrink-0 rounded-full bg-brand-text" />{f}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+
+                  <div className="flex items-start justify-between gap-4 lg:col-span-2 lg:flex-col lg:items-end">
+                    <span className="hidden h-10 w-10 place-items-center rounded-lg border border-line text-muted-foreground lg:grid">
+                      <Icon className="h-[18px] w-[18px]" />
+                    </span>
+                    <button
+                      onClick={() => onQuote(sv.title)}
+                      className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full border border-line px-4 text-[13px] transition-all duration-300 hover:border-brand hover:bg-brand hover:text-brand-ink"
+                    >
+                      Get a quote <ArrowUpRight className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              </Reveal>
             );
           })}
         </div>
-      </div>
-    </motion.section>
+      </Container>
+    </section>
   );
 }

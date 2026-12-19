@@ -1,7 +1,9 @@
-import { motion } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
-import { ExternalLink, Github, Instagram, Linkedin, Mail, MessageCircle, Phone, Twitter } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowUp, ArrowUpRight } from "lucide-react";
 import { footerLinksQuery, settingsQuery, type FooterLink } from "@/lib/site-data";
+import { Logo } from "./Header";
+import { Container } from "./primitives";
 
 /** Accepts "+92 320 970 0229", "wa.me/+92...", "https://wa.me/92...", raw phone, etc. */
 function normalizeWhatsapp(input: string): string {
@@ -19,103 +21,79 @@ function normalizeFooterUrl(link: FooterLink): string {
   return `https://${raw}`;
 }
 
-const footerIconMap = {
-  github: Github,
-  linkedin: Linkedin,
-  mail: Mail,
-  email: Mail,
-  whatsapp: MessageCircle,
-  phone: Phone,
-  twitter: Twitter,
-  x: Twitter,
-  instagram: Instagram,
-  link: ExternalLink,
-};
-
-const footerColorClass = {
-  github: "bg-white/5 hover:bg-white/10 text-white",
-  linkedin: "bg-[#0A66C2]/15 hover:bg-[#0A66C2] text-[#0A66C2] hover:text-white",
-  email: "bg-[#EA4335]/15 hover:bg-[#EA4335] text-[#EA4335] hover:text-white",
-  whatsapp: "bg-[#25D366]/15 hover:bg-[#25D366] text-[#25D366] hover:text-white",
-  phone: "bg-[#22C55E]/15 hover:bg-[#22C55E] text-[#22C55E] hover:text-white",
-  twitter: "bg-[#1DA1F2]/15 hover:bg-[#1DA1F2] text-[#1DA1F2] hover:text-white",
-  instagram: "bg-[#E4405F]/15 hover:bg-[#E4405F] text-[#E4405F] hover:text-white",
-  gray: "bg-white/5 hover:bg-white/10 text-white",
-};
-
-function FooterSocialLink({ link }: { link: FooterLink }) {
-  const iconKey = link.icon.toLowerCase() as keyof typeof footerIconMap;
-  const colorKey = link.color.toLowerCase() as keyof typeof footerColorClass;
-  const Icon = footerIconMap[iconKey] ?? ExternalLink;
-  return (
-    <motion.a
-      href={normalizeFooterUrl(link)}
-      target={link.icon === "mail" || link.icon === "email" || link.icon === "phone" ? undefined : "_blank"}
-      rel="noreferrer"
-      whileHover={{ scale: 1.2, y: -2 }}
-      whileTap={{ scale: 0.95 }}
-      aria-label={link.label}
-      className={`w-10 h-10 rounded-full grid place-items-center transition-colors ${footerColorClass[colorKey] ?? footerColorClass.gray}`}
-    >
-      <Icon className="w-5 h-5" />
-    </motion.a>
-  );
+/** Live clock for the owner's timezone (rendered after mount to avoid SSR mismatch). */
+function LocalTime({ location }: { location?: string | null }) {
+  const [now, setNow] = useState<string | null>(null);
+  const tz = /pakistan|islamabad|lahore|karachi/i.test(location ?? "") ? "Asia/Karachi" : undefined;
+  useEffect(() => {
+    const fmt = () => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tz, timeZoneName: "short" }).format(new Date());
+    setNow(fmt());
+    const id = setInterval(() => setNow(fmt()), 30_000);
+    return () => clearInterval(id);
+  }, [tz]);
+  return <span>{now ?? "—"}</span>;
 }
+
+const Label = ({ children }: { children: React.ReactNode }) => (
+  <div className="mb-5 font-mono text-[11px] uppercase tracking-[0.16em] text-muted-foreground">{children}</div>
+);
 
 export function Footer() {
   const { data: s } = useQuery(settingsQuery);
-  const { data: footerLinks = [] } = useQuery(footerLinksQuery);
-  const brand = s?.brand_name ?? "<MisterShah />";
+  const { data: links = [] } = useQuery(footerLinksQuery);
+  const name = s?.full_name ?? "Muhammad Shah";
 
   return (
-    <footer className="py-8 sm:py-10 lg:py-12 px-4 sm:px-6 lg:px-4 bg-gray-900 dark:bg-gray-950 text-white">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-4">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 sm:gap-8 text-center md:text-left">
-          <div>
-            <h3 className="text-xl sm:text-2xl font-bold mb-3 sm:mb-4 bg-gradient-to-r from-blue-400 to-purple-400 dark:from-cyan-400 dark:to-purple-400 bg-clip-text text-transparent">
-              {brand}
-            </h3>
-            <p className="text-gray-400 dark:text-gray-300 mb-3 sm:mb-4 text-sm sm:text-base leading-relaxed">
-              {s?.footer_tagline ?? "Building the future of web with cutting-edge technology and innovative solutions."}
+    <footer className="relative overflow-hidden border-t border-line">
+      <Container className="pt-16 sm:pt-20">
+        <div className="grid grid-cols-1 gap-12 md:grid-cols-12">
+          <div className="md:col-span-5">
+            <Logo />
+            <p className="mt-5 max-w-sm text-[15px] leading-relaxed text-muted-foreground">
+              {s?.footer_tagline ?? "Building the future of web with cutting-edge technology."}
             </p>
-            <div className="flex justify-center md:justify-start gap-3 sm:gap-4 flex-wrap">
-              {footerLinks.map(link => <FooterSocialLink key={link.id} link={link} />)}
-            </div>
           </div>
 
-          <div>
-            <h4 className="font-semibold mb-3 sm:mb-4 text-white text-base sm:text-lg">Services</h4>
-            <ul className="space-y-1 sm:space-y-2 text-gray-400 dark:text-gray-300 text-sm sm:text-base">
-              <li><a href="#services" className="hover:text-white dark:hover:text-cyan-400">Web Development</a></li>
-              <li><a href="#services" className="hover:text-white dark:hover:text-cyan-400">Blockchain</a></li>
-              <li><a href="#services" className="hover:text-white dark:hover:text-cyan-400">Cybersecurity</a></li>
-              <li><a href="#services" className="hover:text-white dark:hover:text-cyan-400">Consulting</a></li>
+          <div className="md:col-span-3">
+            <Label>Elsewhere</Label>
+            <ul className="space-y-3">
+              {links.map((l) => {
+                const external = !["mail", "email", "phone"].includes(l.icon.toLowerCase());
+                return (
+                  <li key={l.id}>
+                    <a href={normalizeFooterUrl(l)} target={external ? "_blank" : undefined} rel="noreferrer"
+                      className="group inline-flex items-center gap-1.5 text-[15px] transition-colors hover:text-brand-text">
+                      {l.label}
+                      <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-text" />
+                    </a>
+                  </li>
+                );
+              })}
             </ul>
           </div>
 
-          <div>
-            <h4 className="font-semibold mb-3 sm:mb-4 text-white text-base sm:text-lg">Technologies</h4>
-            <ul className="space-y-1 sm:space-y-2 text-gray-400 dark:text-gray-300 text-sm sm:text-base">
-              <li>React & Next.js</li>
-              <li>Node.js & Python</li>
-              <li>Solidity & Web3</li>
-              <li>Cloud & DevOps</li>
-            </ul>
-          </div>
-
-          <div>
-            <h4 className="font-semibold mb-3 sm:mb-4 text-white text-base sm:text-lg">Contact</h4>
-            <ul className="space-y-1 sm:space-y-2 text-white text-sm sm:text-base">
-              {s?.email && <li>{s.email}</li>}
-              {s?.phone && <li>{s.phone}</li>}
-              {s?.location && <li>{s.location}</li>}
-              {s?.availability && <li>{s.availability}</li>}
+          <div className="md:col-span-4">
+            <Label>Contact</Label>
+            <ul className="space-y-3 text-[15px]">
+              {s?.email && <li><a href={`mailto:${s.email}`} className="link-underline">{s.email}</a></li>}
+              {s?.phone && <li><a href={`tel:${s.phone.replace(/\s/g, "")}`} className="link-underline">{s.phone}</a></li>}
+              {s?.location && <li className="text-muted-foreground">{s.location}</li>}
+              <li className="font-mono text-[12px] uppercase tracking-[0.12em] text-muted-foreground">Local time · <LocalTime location={s?.location} /></li>
             </ul>
           </div>
         </div>
 
-        <div className="border-t border-gray-800 dark:border-gray-700 mt-6 sm:mt-8 pt-6 sm:pt-8 text-center text-gray-400 dark:text-gray-300 text-sm sm:text-base">
-          <p>© {new Date().getFullYear()} {s?.full_name ?? "MisterShah"}. All rights reserved. Built with ❤️ and cutting-edge technology.</p>
+        <div className="mt-16 flex flex-col-reverse items-start justify-between gap-4 border-t border-line py-6 font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground sm:flex-row sm:items-center">
+          <span>© {new Date().getFullYear()} {name}. All rights reserved.</span>
+          <a href="#top" className="group inline-flex items-center gap-1.5 transition-colors hover:text-foreground">
+            Back to top <ArrowUp className="h-3.5 w-3.5 transition-transform group-hover:-translate-y-0.5" />
+          </a>
+        </div>
+      </Container>
+
+      <div aria-hidden className="pointer-events-none select-none overflow-hidden px-2">
+        <div className="translate-y-[22%] text-center text-[19vw] font-medium leading-[0.8] tracking-[-0.07em] text-foreground/[0.045]">
+          {s?.logo_text || "MisterShah"}
         </div>
       </div>
     </footer>

@@ -1,95 +1,167 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Mail, Github, ArrowRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { settingsQuery } from "@/lib/site-data";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { ArrowDown, ArrowUpRight, Github, Linkedin } from "lucide-react";
+import { settingsQuery, skillsQuery } from "@/lib/site-data";
+import { Container, EASE } from "./primitives";
+
+function MaskLine({ children, delay }: { children: React.ReactNode; delay: number }) {
+  return (
+    <span className="block overflow-hidden pb-[0.08em]">
+      <span className="anim-mask" style={{ "--d": `${delay}s` } as React.CSSProperties}>{children}</span>
+    </span>
+  );
+}
+
+function RotatingTitle({ titles }: { titles: string[] }) {
+  const [i, setI] = useState(0);
+  const reduce = useReducedMotion();
+  useEffect(() => {
+    if (titles.length < 2 || reduce) return;
+    const id = setInterval(() => setI((p) => (p + 1) % titles.length), 2800);
+    return () => clearInterval(id);
+  }, [titles.length, reduce]);
+  return (
+    <span className="relative inline-grid overflow-hidden align-bottom">
+      <AnimatePresence mode="popLayout" initial={false}>
+        <motion.span
+          key={i}
+          className="col-start-1 row-start-1 whitespace-nowrap text-foreground"
+          initial={{ y: "100%", opacity: 0 }}
+          animate={{ y: "0%", opacity: 1 }}
+          exit={{ y: "-100%", opacity: 0 }}
+          transition={{ duration: 0.7, ease: EASE }}
+        >
+          {titles[i]}
+        </motion.span>
+      </AnimatePresence>
+    </span>
+  );
+}
+
+function SkillMarquee() {
+  const { data } = useQuery(skillsQuery);
+  const names = (data?.skills ?? []).map((s) => s.name);
+  if (names.length < 4) return null;
+  const row = (hidden: boolean) => (
+    <ul className="flex shrink-0 items-center" aria-hidden={hidden || undefined}>
+      {names.map((n, i) => (
+        <li key={`${n}-${i}`} className="flex items-center whitespace-nowrap px-6 text-[clamp(1.25rem,2.4vw,1.9rem)] font-medium tracking-[-0.02em] text-muted-foreground">
+          {n}
+          <span className="ml-12 text-[0.6em] text-brand-text" aria-hidden>✦</span>
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <div className="group relative mt-20 overflow-hidden border-y border-line py-6 sm:mt-28 [mask-image:linear-gradient(90deg,transparent,#000_10%,#000_90%,transparent)]">
+      <div className="flex w-max animate-marquee group-hover:[animation-play-state:paused]">
+        {row(false)}
+        {row(true)}
+      </div>
+    </div>
+  );
+}
 
 export function Hero({ onContact }: { onContact: () => void }) {
   const { data: s } = useQuery(settingsQuery);
-  const titles = s?.titles?.length ? s.titles : ["Full-Stack Developer", "Blockchain Expert", "Cybersecurity Specialist"];
-  const [current, setCurrent] = useState(0);
-  useEffect(() => {
-    const id = setInterval(() => setCurrent(p => (p + 1) % titles.length), 3000);
-    return () => clearInterval(id);
-  }, [titles.length]);
 
-  const fullName = s?.full_name ?? "Muhammad Shah";
+  const fullName = (s?.full_name ?? "Muhammad Shah").trim();
+  const parts = fullName.split(/\s+/);
+  const first = parts.length > 1 ? parts.slice(0, -1).join(" ") : fullName;
+  const last = parts.length > 1 ? parts[parts.length - 1] : "";
+  const titles = s?.titles?.length ? s.titles : ["Full-Stack Developer"];
 
   return (
-    <section className="pt-16 sm:pt-20 lg:pt-24 pb-8 sm:pb-12 lg:pb-16 px-4 sm:px-6 lg:px-4 min-h-[70vh] flex items-center">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8 lg:gap-12 items-center">
-          <motion.div initial={{ opacity: 0, x: -50 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.8 }}>
-            <motion.h1
-              className="text-3xl sm:text-4xl lg:text-5xl font-bold mb-4 sm:mb-6 bg-gradient-to-r from-slate-900 via-blue-900 to-purple-900 dark:from-slate-100 dark:via-cyan-300 dark:to-purple-300 bg-clip-text text-transparent"
-              initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.8 }}
-            >
-              I am {fullName}
-            </motion.h1>
+    <section id="top" className="relative overflow-hidden pt-32 sm:pt-40 lg:pt-44">
+      <div className="bg-grid pointer-events-none absolute inset-0 -z-10 opacity-70" aria-hidden />
 
-            <div className="h-12 sm:h-14 lg:h-16 mb-6 sm:mb-8">
-              <AnimatePresence mode="wait">
-                <motion.h2
-                  key={current}
-                  initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}
-                  transition={{ duration: 0.5 }}
-                  className="text-xl sm:text-2xl lg:text-3xl font-semibold text-blue-600 dark:text-cyan-400"
-                >
-                  {titles[current]}
-                </motion.h2>
-              </AnimatePresence>
-            </div>
-
-            <motion.p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 mb-6 sm:mb-8 leading-relaxed"
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.4, duration: 0.8 }}>
-              {s?.hero_bio ?? "Crafting secure, scalable, and innovative digital solutions that push the boundaries of technology. Specialized in building the future of web with blockchain integration and enterprise-grade security."}
-            </motion.p>
-
-            <motion.div className="flex flex-wrap gap-3 sm:gap-4"
-              initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6, duration: 0.8 }}>
-              <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-                <Button size="lg"
-                  className="text-sm sm:text-base px-4 sm:px-6 py-2 sm:py-3 bg-gradient-to-r from-blue-600 to-purple-600 dark:from-cyan-500 dark:to-purple-500 hover:from-blue-700 hover:to-purple-700 dark:hover:from-cyan-600 dark:hover:to-purple-600 text-white shadow-lg hover:shadow-xl"
-                  onClick={onContact}>
-                  <Mail className="w-4 h-4 mr-2" /> Get In Touch <ArrowRight className="w-4 h-4 ml-2" />
-                </Button>
-              </motion.div>
-              {s?.github_url && (
-                <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-                  <Button variant="outline" size="lg"
-                    className="text-sm sm:text-base px-4 sm:px-6 py-2 sm:py-3 bg-white/50 dark:bg-slate-800/50 backdrop-blur-sm border-slate-300 dark:border-slate-600 hover:bg-white/80 dark:hover:bg-slate-700/80 hover:border-blue-400 dark:hover:border-cyan-400"
-                    asChild>
-                    <a href={s.github_url} target="_blank" rel="noreferrer">
-                      <Github className="w-4 h-4 mr-2" /> View GitHub
-                    </a>
-                  </Button>
-                </motion.div>
-              )}
-            </motion.div>
-          </motion.div>
-
-          <motion.div initial={{ opacity: 0, x: 50 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.8, delay: 0.2 }} className="flex justify-center">
-            <motion.div className="relative" whileHover={{ scale: 1.02 }}>
-              <motion.div
-                className="absolute inset-0 bg-gradient-to-r from-blue-400 via-purple-500 to-cyan-400 dark:from-cyan-400 dark:via-purple-500 dark:to-blue-400 rounded-2xl blur-2xl opacity-30 dark:opacity-40"
-                animate={{ scale: [1, 1.1, 1], rotate: [0, 180, 360] }}
-                transition={{ duration: 8, repeat: Infinity, ease: "linear" }}
-              />
-              <motion.div
-                className="relative z-10 w-56 sm:w-64 lg:w-80 h-72 sm:h-80 lg:h-96 rounded-2xl overflow-hidden border-4 border-white dark:border-slate-700 shadow-2xl transition-colors duration-300 hover:border-blue-400 dark:hover:border-cyan-400"
-                initial={{ rotate: -5 }} whileHover={{ rotate: 0 }} transition={{ duration: 0.4 }}
-              >
-                {s?.avatar_url ? (
-                  <img src={s.avatar_url} alt={fullName} className="w-full h-full object-cover" />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-6xl font-bold bg-gradient-to-br from-blue-600 to-purple-600 text-white">MS</div>
-                )}
-              </motion.div>
-            </motion.div>
-          </motion.div>
+      <Container>
+        <div className="anim-rise flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[11px] uppercase tracking-[0.16em] text-muted-foreground" style={{ "--d": "0.05s" } as React.CSSProperties}>
+          <span className="inline-flex items-center gap-2 rounded-full border border-line px-3 py-1.5 text-foreground">
+            <span className="h-1.5 w-1.5 rounded-full bg-brand animate-pulse-dot" />
+            {s?.availability || "Available for work"}
+          </span>
+          {s?.location && <span>Based in {s.location}</span>}
         </div>
-      </div>
+
+        <div className="mt-10 grid grid-cols-1 items-end gap-12 lg:mt-14 lg:grid-cols-12 lg:gap-10">
+          <div className="lg:col-span-8">
+            <h1 className="text-[clamp(3.4rem,10.5vw,9.5rem)] font-medium leading-[0.88] tracking-[-0.055em]">
+              <MaskLine delay={0.1}>{first}</MaskLine>
+              {last && (
+                <MaskLine delay={0.22}>
+                  <span className="font-serif font-normal italic tracking-[-0.02em]">{last}</span>
+                  <span className="text-brand-text">.</span>
+                </MaskLine>
+              )}
+            </h1>
+
+            <p className="anim-rise mt-8 text-[clamp(1.25rem,2.2vw,1.75rem)] leading-tight tracking-[-0.02em] text-muted-foreground" style={{ "--d": "0.45s" } as React.CSSProperties}>
+              <RotatingTitle titles={titles} />
+            </p>
+
+            <p className="anim-rise mt-6 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg" style={{ "--d": "0.55s" } as React.CSSProperties}>
+              {s?.hero_bio ?? "Crafting secure, scalable, and innovative digital solutions."}
+            </p>
+
+            <div className="anim-rise mt-10 flex flex-wrap items-center gap-3" style={{ "--d": "0.65s" } as React.CSSProperties}>
+              <button
+                onClick={onContact}
+                className="group inline-flex h-12 items-center gap-2 rounded-full bg-brand pl-6 pr-5 text-[15px] font-medium text-brand-ink transition-transform active:scale-[0.97]"
+              >
+                Start a project
+                <ArrowUpRight className="h-[18px] w-[18px] transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              </button>
+              <a href="#projects" className="group inline-flex h-12 items-center gap-2 rounded-full border border-line px-6 text-[15px] transition-colors hover:border-foreground/30">
+                See my work
+                <ArrowDown className="h-4 w-4 transition-transform duration-300 group-hover:translate-y-0.5" />
+              </a>
+              <div className="ml-1 flex items-center gap-1">
+                {s?.github_url && (
+                  <a href={s.github_url} target="_blank" rel="noreferrer" aria-label="GitHub" className="grid h-12 w-12 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground">
+                    <Github className="h-5 w-5" />
+                  </a>
+                )}
+                {s?.linkedin_url && (
+                  <a href={s.linkedin_url} target="_blank" rel="noreferrer" aria-label="LinkedIn" className="grid h-12 w-12 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground">
+                    <Linkedin className="h-5 w-5" />
+                  </a>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <figure
+            style={{ "--d": "0.3s" } as React.CSSProperties}
+            className="anim-settle mx-auto w-full max-w-[360px] lg:col-span-4 lg:mx-0 lg:ml-auto"
+          >
+            <div className="group relative aspect-[4/5] overflow-hidden rounded-2xl border border-line bg-surface">
+              {s?.avatar_url ? (
+                <img
+                  src={s.avatar_url} alt={fullName} loading="eager" fetchPriority="high"
+                  className="h-full w-full object-cover grayscale-[40%] transition-[filter,transform] duration-700 ease-out group-hover:scale-[1.03] group-hover:grayscale-0"
+                />
+              ) : (
+                <div className="grid h-full w-full place-items-center font-serif text-8xl italic text-muted-foreground">
+                  {parts.map((p) => p[0]).join("").slice(0, 2)}
+                </div>
+              )}
+              {/* corner ticks */}
+              <span className="pointer-events-none absolute left-3 top-3 h-3 w-3 border-l border-t border-white/70" />
+              <span className="pointer-events-none absolute right-3 top-3 h-3 w-3 border-r border-t border-white/70" />
+              <span className="pointer-events-none absolute bottom-3 left-3 h-3 w-3 border-b border-l border-white/70" />
+              <span className="pointer-events-none absolute bottom-3 right-3 h-3 w-3 border-b border-r border-white/70" />
+            </div>
+            <figcaption className="mt-3 flex justify-between font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+              <span>Fig. 01 — {fullName}</span>
+              <span>{new Date().getFullYear()}</span>
+            </figcaption>
+          </figure>
+        </div>
+      </Container>
+
+      <SkillMarquee />
     </section>
   );
 }

@@ -1,191 +1,225 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useState, useEffect, useRef, type CSSProperties } from "react";
-import { motion } from "framer-motion";
-import { Moon, Sun, Download, Menu, X } from "lucide-react";
+import { useEffect, useState, type CSSProperties } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowUpRight, Download, Moon, Sun } from "lucide-react";
 import { useTheme } from "@/lib/theme";
 import { settingsQuery, navQuery, type NavbarConfig } from "@/lib/site-data";
-import { Button } from "@/components/ui/button";
+import { EASE, pad2 } from "./primitives";
+
+// Literal class strings so Tailwind can see them (interpolated variants get purged).
+const BP_MAP: Record<string, { desktop: string; mobile: string }> = {
+  sm: { desktop: "hidden sm:flex", mobile: "sm:hidden" },
+  md: { desktop: "hidden md:flex", mobile: "md:hidden" },
+  lg: { desktop: "hidden lg:flex", mobile: "lg:hidden" },
+  xl: { desktop: "hidden xl:flex", mobile: "xl:hidden" },
+  "2xl": { desktop: "hidden 2xl:flex", mobile: "2xl:hidden" },
+};
+
+export function Logo({ className = "" }: { className?: string }) {
+  const { data: s } = useQuery(settingsQuery);
+  const logoUrl = s?.logo_url ?? null;
+  const logoText = s?.logo_text ?? "MisterShah";
+  const legacy = s?.brand_name?.match(/^<\s*(.+?)\s*\/>$/);
+  const name = logoText === "MisterShah" && legacy ? legacy[1] : logoText;
+  const brackets = s?.logo_show_brackets ?? true;
+  const width = s?.logo_width_px ?? 40;
+
+  if (logoUrl) {
+    return <img src={logoUrl} alt={name} style={{ width, height: "auto", maxHeight: 44 }} className={`object-contain ${className}`} />;
+  }
+  return (
+    <span className={`font-mono text-[15px] font-medium tracking-tight ${className}`}>
+      {brackets && <span className="text-muted-foreground">&lt;</span>}
+      {name}
+      {brackets && <span className="text-brand-text"> /&gt;</span>}
+    </span>
+  );
+}
 
 export function Header({ onContact }: { onContact: () => void }) {
   const { data: settings } = useQuery(settingsQuery);
   const { data: nav = [] } = useQuery(navQuery);
   const { resolved, setTheme } = useTheme();
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const hamburgerRef = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [active, setActive] = useState<string | null>(null);
 
-  useEffect(() => {
-    const handler = (event: MouseEvent) => {
-      if (
-        isMobileMenuOpen &&
-        menuRef.current && !menuRef.current.contains(event.target as Node) &&
-        hamburgerRef.current && !hamburgerRef.current.contains(event.target as Node)
-      ) setIsMobileMenuOpen(false);
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [isMobileMenuOpen]);
-
-  // Logo config
-  const logoUrl = settings?.logo_url ?? null;
-  const logoText = settings?.logo_text ?? "MisterShah";
-  const logoWidth = settings?.logo_width_px ?? 40;
-  const showBrackets = settings?.logo_show_brackets ?? true;
-  // Backward compat: if legacy brand_name looked like "<X />" and no explicit logo_text, honor it
-  const legacy = settings?.brand_name;
-  const displayText = showBrackets ? `<${logoText} />` : logoText;
-  const finalText = legacy && /^<.*\/>$/.test(legacy) && logoText === "MisterShah" ? legacy : displayText;
-
-  // Navbar config
+  // Admin-configurable navbar options
   const nb: NavbarConfig = settings?.navbar ?? {};
   const isDark = resolved === "dark";
-  const bp = nb.mobile_breakpoint ?? "lg";
-  // Literal class strings so Tailwind's JIT can detect them (interpolated variants get purged).
-  const BP_MAP: Record<string, { desktop: string; mobile: string; hideOnMobile: string }> = {
-    sm:  { desktop: "hidden sm:flex",  mobile: "sm:hidden",  hideOnMobile: "hidden sm:block" },
-    md:  { desktop: "hidden md:flex",  mobile: "md:hidden",  hideOnMobile: "hidden md:block" },
-    lg:  { desktop: "hidden lg:flex",  mobile: "lg:hidden",  hideOnMobile: "hidden lg:block" },
-    xl:  { desktop: "hidden xl:flex",  mobile: "xl:hidden",  hideOnMobile: "hidden xl:block" },
-    "2xl": { desktop: "hidden 2xl:flex", mobile: "2xl:hidden", hideOnMobile: "hidden 2xl:block" },
-  };
-  const bpCls = BP_MAP[bp] ?? BP_MAP.lg;
-  const desktopHidden = bpCls.desktop;
-  const mobileVisible = bpCls.mobile;
-  const hideOnMobile = bpCls.hideOnMobile;
-
-
+  const bp = BP_MAP[nb.mobile_breakpoint ?? "lg"] ?? BP_MAP.lg;
   const bg = isDark ? nb.bg_dark : nb.bg_light;
   const text = isDark ? nb.text_dark : nb.text_light;
   const hover = isDark ? nb.hover_dark : nb.hover_light;
   const mobileBg = isDark ? nb.mobile_bg_dark : nb.mobile_bg_light;
   const height = nb.height_px ?? 72;
-  const px = nb.padding_x_px ?? 0;
-  const maxW = nb.max_width_px ?? 0;
+  const sticky = nb.sticky !== false;
+  const blur = nb.blur !== false;
+  const border = nb.show_border !== false;
 
-  const navStyle: CSSProperties = {
-    minHeight: `${height}px`,
-    ...(bg ? { background: bg } : {}),
+  useEffect(() => {
+    const onScroll = () => {
+      setScrolled(window.scrollY > 12);
+      if (window.scrollY < 300) setActive(null);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // Highlight the nav item for the section currently on screen
+  useEffect(() => {
+    const els = nav
+      .filter((n) => n.target !== "contact")
+      .map((n) => document.getElementById(n.target))
+      .filter((el): el is HTMLElement => !!el);
+    if (!els.length) return;
+    const io = new IntersectionObserver(
+      (entries) => entries.forEach((e) => e.isIntersecting && setActive(e.target.id)),
+      { rootMargin: "-45% 0px -50% 0px" },
+    );
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [nav]);
+
+  useEffect(() => {
+    document.documentElement.style.overflow = open ? "hidden" : "";
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => { window.removeEventListener("keydown", onKey); document.documentElement.style.overflow = ""; };
+  }, [open]);
+
+  const solid = scrolled || open;
+  const headerStyle: CSSProperties = {
+    ...(bg && solid ? { background: bg } : {}),
+    ...(hover ? ({ "--nav-hover": hover } as CSSProperties) : {}),
   };
   const containerStyle: CSSProperties = {
-    maxWidth: maxW ? `${maxW}px` : "100%",
-    paddingLeft: `${px}px`,
-    paddingRight: `${px}px`,
+    height,
+    ...(nb.max_width_px ? { maxWidth: nb.max_width_px } : {}),
+    ...(nb.padding_x_px ? { paddingLeft: nb.padding_x_px, paddingRight: nb.padding_x_px } : {}),
   };
-
   const linkStyle: CSSProperties = text ? { color: text } : {};
 
   return (
-    <motion.nav
-      initial={{ y: -100 }} animate={{ y: 0 }}
-      style={navStyle}
-      className={`${nb.sticky === false ? "" : "fixed top-0"} left-0 right-0 w-full ${bg ? "" : "bg-white/80 dark:bg-gray-900/90"} ${nb.blur === false ? "" : "backdrop-blur-lg"} ${nb.show_border === false ? "" : "border-b border-gray-200/50 dark:border-gray-700/50"} z-50 transition-all duration-300`}
-    >
-      <div className="container mx-auto" style={containerStyle}>
-        <div className="flex items-center justify-between" style={{ height: `${height}px` }}>
-          <motion.div
-            className="font-bold bg-gradient-to-r from-blue-600 to-purple-600 dark:from-cyan-400 dark:to-purple-400 bg-clip-text text-transparent flex items-center"
-            whileTap={{ scale: 0.95 }}
-          >
-            <Link to="/" className="inline-flex items-center">
-              {logoUrl ? (
-                <img src={logoUrl} alt={logoText} style={{ width: `${logoWidth}px`, height: "auto", maxHeight: `${height - 16}px` }} className="object-contain" />
+    <>
+      <header
+        style={headerStyle}
+        className={[
+          sticky ? "fixed" : "absolute", "inset-x-0 top-0 z-50 transition-[background-color,border-color,backdrop-filter] duration-500",
+          solid && !bg ? "bg-background/70" : "",
+          solid && blur ? "backdrop-blur-xl backdrop-saturate-150" : "",
+          border ? (solid ? "border-b border-line" : "border-b border-transparent") : "",
+        ].join(" ")}
+      >
+        <div className="mx-auto flex w-full max-w-[1320px] items-center justify-between gap-6 px-5 sm:px-8 lg:px-10" style={containerStyle}>
+          <Link to="/" aria-label="Home" className="shrink-0" onClick={() => setOpen(false)}>
+            <Logo />
+          </Link>
+
+          <nav className={`${bp.desktop} items-center gap-1`} aria-label="Primary">
+            {nav.map((item, i) => {
+              const isActive = active === item.target;
+              const cls = `nav-link group relative rounded-full px-3.5 py-2 text-[14px] transition-colors ${isActive ? "text-foreground" : "text-muted-foreground"}`;
+              const inner = (
+                <>
+                  <span className="mr-1.5 font-mono text-[10px] text-muted-foreground/70 transition-colors group-hover:text-brand-text">{pad2(i + 1)}</span>
+                  {item.label}
+                  {isActive && (
+                    <motion.span layoutId="nav-active" className="absolute inset-0 -z-10 rounded-full bg-foreground/[0.06]" transition={{ duration: 0.5, ease: EASE }} />
+                  )}
+                </>
+              );
+              return item.target === "contact" ? (
+                <button key={item.id} onClick={onContact} className={cls} style={linkStyle}>{inner}</button>
               ) : (
-                <span style={{ fontSize: `${Math.max(14, Math.round(logoWidth * 0.55))}px`, lineHeight: 1 }}>{finalText}</span>
-              )}
-            </Link>
-          </motion.div>
+                <a key={item.id} href={`#${item.target}`} className={cls} style={linkStyle}>{inner}</a>
+              );
+            })}
+          </nav>
 
-          <div className={`${desktopHidden} space-x-6 justify-center flex-grow items-center`}>
-            {nav.map(item => (
-              <motion.div key={item.id} className="relative text-base" style={linkStyle} whileTap={{ scale: 0.95 }}>
-                {item.target === "contact" ? (
-                  <button onClick={onContact} className="transition-colors duration-300 hover:opacity-80"
-                    style={hover ? ({ "--hover-color": hover } as CSSProperties) : {}}
-                    onMouseEnter={e => hover && (e.currentTarget.style.color = hover)}
-                    onMouseLeave={e => hover && text && (e.currentTarget.style.color = text)}
-                  >{item.label}</button>
-                ) : (
-                  <a href={`#${item.target}`} className="transition-colors duration-300 hover:opacity-80"
-                    style={linkStyle}
-                    onMouseEnter={e => hover && (e.currentTarget.style.color = hover)}
-                    onMouseLeave={e => hover && text && (e.currentTarget.style.color = text)}
-                  >{item.label}</a>
-                )}
-              </motion.div>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-2 sm:gap-4">
-            <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-              <Button
-                variant="outline" size="sm"
-                onClick={() => setTheme(resolved === "light" ? "dark" : "light")}
-                className="bg-white/50 dark:bg-slate-800/50 backdrop-blur-sm border-slate-300 dark:border-slate-600 hover:border-blue-400 dark:hover:border-cyan-400"
-              >
-                <Sun className="h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-                <Moon className="absolute h-4 w-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
-                <span className="sr-only">Toggle theme</span>
-              </Button>
-            </motion.div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setTheme(resolved === "light" ? "dark" : "light")}
+              className="grid h-9 w-9 place-items-center rounded-full border border-line text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
+              aria-label="Toggle colour theme"
+            >
+              <Sun className="h-4 w-4 dark:hidden" />
+              <Moon className="hidden h-4 w-4 dark:block" />
+            </button>
 
             {settings?.resume_url && (
-              <motion.div whileTap={{ scale: 0.95 }} className={hideOnMobile}>
-                <Button variant="outline" size="sm" className="px-4 py-2 text-base bg-white/50 dark:bg-gray-800/50 backdrop-blur-sm border-gray-300 dark:border-gray-600 hover:bg-white/80 dark:hover:bg-gray-700/80" asChild>
-                  <a href={settings.resume_url} target="_blank" rel="noreferrer" download>
-                    <Download className="w-4 h-4 mr-2" /> Resume
-                  </a>
-                </Button>
-              </motion.div>
+              <a
+                href={settings.resume_url} target="_blank" rel="noreferrer"
+                className="hidden h-9 items-center gap-1.5 rounded-full border border-line px-4 text-[13px] text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground sm:inline-flex"
+              >
+                <Download className="h-3.5 w-3.5" /> Résumé
+              </a>
             )}
 
-            <motion.div whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.95 }}>
-              <Button
-                ref={hamburgerRef} variant="ghost" size="sm"
-                className={`${mobileVisible} p-2 rounded-full bg-white/20 dark:bg-gray-800/20 hover:bg-blue-100 dark:hover:bg-gray-700/30`}
-                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                aria-label={isMobileMenuOpen ? "Close menu" : "Open menu"}
-              >
-                {isMobileMenuOpen ? <X className="w-5 h-5 text-gray-700 dark:text-gray-300" /> : <Menu className="w-5 h-5 text-gray-700 dark:text-gray-300" />}
-              </Button>
-            </motion.div>
+            <button
+              onClick={onContact}
+              className="group hidden h-9 items-center gap-1.5 rounded-full bg-brand pl-4 pr-3 text-[13px] font-medium text-brand-ink transition-transform active:scale-[0.97] sm:inline-flex"
+            >
+              Let's talk
+              <ArrowUpRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+            </button>
+
+            <button
+              onClick={() => setOpen((v) => !v)}
+              className={`${bp.mobile} relative grid h-9 w-9 place-items-center rounded-full border border-line`}
+              aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open}
+            >
+              <span className={`absolute h-px w-4 bg-foreground transition-transform duration-300 ${open ? "rotate-45" : "-translate-y-[3px]"}`} />
+              <span className={`absolute h-px w-4 bg-foreground transition-transform duration-300 ${open ? "-rotate-45" : "translate-y-[3px]"}`} />
+            </button>
           </div>
         </div>
+      </header>
 
-        <motion.div
-          ref={menuRef}
-          style={mobileBg ? { background: mobileBg } : {}}
-          className={`${mobileVisible} ${isMobileMenuOpen ? "block" : "hidden"} absolute top-full right-0 w-64 max-w-[75vw] ${mobileBg ? "" : "bg-white/95 dark:bg-gray-900/95"} backdrop-blur-lg rounded-l-2xl shadow-xl border-l border-b border-gray-200 dark:border-gray-700 z-50 overflow-hidden`}
-          initial={{ opacity: 0, x: 100 }}
-          animate={{ opacity: isMobileMenuOpen ? 1 : 0, x: isMobileMenuOpen ? 0 : 100 }}
-          transition={{ duration: 0.3 }}
-        >
-          {nav.map((item) => (
-            <div key={item.id}>
-              {item.target === "contact" ? (
-                <button
-                  onClick={() => { onContact(); setIsMobileMenuOpen(false); }}
-                  style={linkStyle}
-                  className="block w-full text-left px-4 py-3 text-base hover:bg-blue-100 dark:hover:bg-gray-800/50 border-b border-gray-200/50 dark:border-gray-700/50"
-                >{item.label}</button>
-              ) : (
-                <a href={`#${item.target}`} onClick={() => setIsMobileMenuOpen(false)}
-                  style={linkStyle}
-                  className="block px-4 py-3 text-base hover:bg-blue-100 dark:hover:bg-gray-800/50 border-b border-gray-200/50 dark:border-gray-700/50"
-                >{item.label}</a>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            transition={{ duration: 0.35, ease: EASE }}
+            style={mobileBg ? { background: mobileBg } : {}}
+            className={`${bp.mobile} fixed inset-0 z-40 flex flex-col bg-background px-5 pb-10 sm:px-8`}
+          >
+            <div style={{ height }} className="shrink-0" />
+            <nav className="mt-8 flex flex-col" aria-label="Mobile">
+              {nav.map((item, i) => {
+                const cls = "flex items-baseline gap-4 border-b border-line py-4 text-left text-[2.1rem] font-medium leading-none tracking-[-0.03em]";
+                const inner = (
+                  <>
+                    <span className="font-mono text-xs text-brand-text">{pad2(i + 1)}</span>
+                    {item.label}
+                  </>
+                );
+                return (
+                  <motion.div key={item.id} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 + i * 0.04, duration: 0.5, ease: EASE }}>
+                    {item.target === "contact" ? (
+                      <button className={`${cls} w-full`} style={linkStyle} onClick={() => { setOpen(false); onContact(); }}>{inner}</button>
+                    ) : (
+                      <a className={cls} style={linkStyle} href={`#${item.target}`} onClick={() => setOpen(false)}>{inner}</a>
+                    )}
+                  </motion.div>
+                );
+              })}
+            </nav>
+            <div className="mt-auto flex flex-wrap gap-3 pt-10">
+              <button onClick={() => { setOpen(false); onContact(); }} className="inline-flex h-11 items-center gap-2 rounded-full bg-brand px-5 text-sm font-medium text-brand-ink">
+                Start a project <ArrowUpRight className="h-4 w-4" />
+              </button>
+              {settings?.resume_url && (
+                <a href={settings.resume_url} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center gap-2 rounded-full border border-line px-5 text-sm">
+                  <Download className="h-4 w-4" /> Résumé
+                </a>
               )}
             </div>
-          ))}
-          {settings?.resume_url && (
-            <a href={settings.resume_url} target="_blank" rel="noreferrer" download
-              style={linkStyle}
-              className="block w-full text-left px-4 py-3 text-base hover:bg-blue-100 dark:hover:bg-gray-800/50 border-b border-gray-200/50 dark:border-gray-700/50"
-            >
-              <div className="flex items-center gap-2"><Download className="w-5 h-5" /> Resume</div>
-            </a>
-          )}
-        </motion.div>
-      </div>
-    </motion.nav>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
   );
 }

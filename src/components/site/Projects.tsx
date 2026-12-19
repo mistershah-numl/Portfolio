@@ -1,126 +1,102 @@
-import { motion, AnimatePresence } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Card, CardHeader, CardContent, CardDescription, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { ArrowUpRight, Github } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { ExternalLink, Github, Star, Eye } from "lucide-react";
 import { projectsQuery, settingsQuery, autoThumbnail, type Project } from "@/lib/site-data";
+import { Container, Em, Reveal, SectionHeader, pad2 } from "./primitives";
 
-function HoverAction({ icon: Icon, label, onClick, href, colorClass }: {
-  icon: typeof Eye; label: string; onClick?: () => void; href?: string;
-  colorClass: string;
-}) {
-  const inner = (
-    <div className="flex flex-col items-center gap-1.5 text-white">
-      <div className={`w-11 h-11 rounded-full grid place-items-center transition-transform group-hover/act:scale-110 shadow-lg ${colorClass}`}>
-        <Icon className="w-5 h-5" />
+function Thumb({ project, className }: { project: Project; className?: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return (
+      <div className={`grid h-full w-full place-items-center bg-surface p-6 text-center font-serif text-3xl italic text-muted-foreground ${className ?? ""}`}>
+        {project.title}
       </div>
-      <span className="text-xs font-medium drop-shadow">{label}</span>
-    </div>
+    );
+  }
+  return (
+    <img
+      src={project.thumbnail_url || autoThumbnail(project.url)}
+      alt={project.title} loading="lazy" onError={() => setFailed(true)}
+      className={`h-full w-full object-cover object-top ${className ?? ""}`}
+    />
   );
-  const cls = "group/act cursor-pointer";
-  return href
-    ? <a href={href} target="_blank" rel="noreferrer" className={cls} onClick={(e) => e.stopPropagation()}>{inner}</a>
-    : <button type="button" onClick={onClick} className={cls}>{inner}</button>;
 }
 
-function ProjectCardView({ project, onView }: { project: Project; onView: () => void }) {
+function ProjectCard({ project, index, onView }: { project: Project; index: number; onView: () => void }) {
   return (
-    <Card className="h-full flex flex-col overflow-hidden bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm border-slate-200 dark:border-slate-700 hover:shadow-2xl transition-all duration-500 group-hover:border-blue-300 dark:group-hover:border-cyan-400">
-      <div className="relative overflow-hidden shrink-0">
-        <img
-          src={project.thumbnail_url || autoThumbnail(project.url)}
-          alt={project.title}
-          className="w-full h-48 object-cover transition-transform duration-500 group-hover:scale-110"
-          onError={(e) => { (e.currentTarget as HTMLImageElement).src = `https://placehold.co/500x300/1e293b/22d3ee?text=${encodeURIComponent(project.title)}`; }}
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-        {project.tags[0] && (
-          <Badge className="absolute top-4 left-4 bg-blue-600 dark:bg-cyan-500 text-white">{project.tags[0]}</Badge>
-        )}
+    <article className="group cursor-pointer" onClick={onView}>
+      <div className="relative aspect-[16/10] overflow-hidden rounded-xl border border-line bg-surface">
+        <Thumb project={project} className="transition-transform duration-[900ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.045]" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
         {project.featured && (
-          <Badge className="absolute top-4 right-4 bg-gradient-to-r from-yellow-500 to-orange-500 text-white">
-            <Star className="w-3 h-3 mr-1" /> Featured
-          </Badge>
+          <span className="absolute left-3 top-3 rounded-full bg-background/85 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.14em] backdrop-blur">
+            Featured
+          </span>
         )}
-        <div className="absolute inset-0 flex items-center justify-center gap-5 sm:gap-7 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-          <HoverAction icon={Eye} label="View" onClick={onView} colorClass="bg-white text-slate-900 hover:bg-slate-100" />
-          <HoverAction icon={ExternalLink} label="Live Demo" href={project.url} colorClass="bg-blue-600 text-white hover:bg-blue-500 dark:bg-cyan-500 dark:hover:bg-cyan-400" />
-          {project.github_url && (
-            <HoverAction icon={Github} label="GitHub" href={project.github_url} colorClass="bg-slate-900 text-white hover:bg-slate-800 border border-white/20" />
-          )}
-        </div>
+        <span className="absolute bottom-3 right-3 grid h-11 w-11 translate-y-2 place-items-center rounded-full bg-brand text-brand-ink opacity-0 transition-all duration-500 group-hover:translate-y-0 group-hover:opacity-100">
+          <ArrowUpRight className="h-5 w-5" />
+        </span>
       </div>
 
-      <CardHeader className="shrink-0">
-        <CardTitle className="text-slate-800 dark:text-white line-clamp-1">{project.title}</CardTitle>
-        <CardDescription className="text-slate-600 dark:text-slate-300 line-clamp-2 min-h-[2.5rem]">{project.description}</CardDescription>
-      </CardHeader>
-      <CardContent className="mt-auto">
-        <div className="flex flex-wrap gap-2 max-h-16 overflow-hidden">
-          {project.tags.map(tech => (
-            <Badge key={tech} variant="outline" className="text-xs bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-white border-slate-300 dark:border-slate-600">{tech}</Badge>
-          ))}
+      <div className="mt-5">
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <span className="truncate font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+            {pad2(index + 1)}{project.tags[0] && <> — {project.tags[0]}</>}
+          </span>
+          <div className="-mr-2 flex shrink-0">
+            {project.github_url && (
+              <a href={project.github_url} target="_blank" rel="noreferrer" aria-label={`${project.title} on GitHub`} onClick={(e) => e.stopPropagation()}
+                className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground">
+                <Github className="h-4 w-4" />
+              </a>
+            )}
+            <a href={project.url} target="_blank" rel="noreferrer" aria-label={`Open ${project.title}`} onClick={(e) => e.stopPropagation()}
+              className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground">
+              <ArrowUpRight className="h-4 w-4" />
+            </a>
+          </div>
         </div>
-      </CardContent>
-    </Card>
+        <h3 className="text-[clamp(1.3rem,2vw,1.6rem)] font-medium leading-tight tracking-[-0.03em] transition-colors group-hover:text-brand-text">{project.title}</h3>
+        <p className="mt-2 line-clamp-2 text-[15px] leading-relaxed text-muted-foreground">{project.description}</p>
+      </div>
+    </article>
   );
 }
 
-function ProjectDetailsDialog({ project, open, onOpenChange }: { project: Project | null; open: boolean; onOpenChange: (v: boolean) => void }) {
+function ProjectDialog({ project, onClose }: { project: Project | null; onClose: () => void }) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto p-0">
+    <Dialog open={!!project} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto rounded-2xl border-line bg-background p-0">
         {project && (
           <>
-            <div className="relative">
-              <img
-                src={project.thumbnail_url || autoThumbnail(project.url)}
-                alt={project.title}
-                className="w-full h-56 sm:h-72 object-cover"
-                onError={(e) => { (e.currentTarget as HTMLImageElement).src = `https://placehold.co/1280x600/1e293b/22d3ee?text=${encodeURIComponent(project.title)}`; }}
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
-              {project.featured && (
-                <Badge className="absolute top-4 left-4 bg-gradient-to-r from-yellow-500 to-orange-500 text-white">
-                  <Star className="w-3 h-3 mr-1" /> Featured
-                </Badge>
-              )}
+            <div className="aspect-[16/9] w-full overflow-hidden border-b border-line bg-surface">
+              <Thumb project={project} />
             </div>
-
-            <div className="p-6 space-y-5">
-              <DialogHeader>
-                <DialogTitle className="text-2xl">{project.title}</DialogTitle>
-                <DialogDescription className="text-base text-slate-600 dark:text-slate-300">{project.description}</DialogDescription>
+            <div className="space-y-6 p-7 sm:p-9">
+              <DialogHeader className="text-left">
+                {project.featured && <span className="mb-2 font-mono text-[11px] uppercase tracking-[0.14em] text-brand-text">Featured project</span>}
+                <DialogTitle className="text-3xl font-medium tracking-[-0.03em]">{project.title}</DialogTitle>
+                <DialogDescription className="text-base leading-relaxed">{project.description}</DialogDescription>
               </DialogHeader>
-
               {project.long_description && (
-                <div className="prose prose-slate dark:prose-invert max-w-none text-sm sm:text-base whitespace-pre-wrap leading-relaxed text-slate-700 dark:text-slate-200">
-                  {project.long_description}
-                </div>
+                <div className="whitespace-pre-wrap text-[15px] leading-relaxed text-muted-foreground">{project.long_description}</div>
               )}
-
               {project.tags.length > 0 && (
-                <div>
-                  <h4 className="text-xs uppercase tracking-wide text-muted-foreground mb-2">Tech Stack</h4>
-                  <div className="flex flex-wrap gap-2">
-                    {project.tags.map(t => (
-                      <Badge key={t} variant="outline" className="text-xs bg-slate-100 dark:bg-slate-700 border-slate-300 dark:border-slate-600">{t}</Badge>
-                    ))}
-                  </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {project.tags.map((t) => (
+                    <span key={t} className="rounded-md border border-line px-2 py-0.5 font-mono text-[11px] text-muted-foreground">{t}</span>
+                  ))}
                 </div>
               )}
-
-              <div className="flex flex-wrap gap-3 pt-2 border-t border-border">
-                <Button asChild className="bg-gradient-to-r from-blue-600 to-purple-600 dark:from-cyan-500 dark:to-purple-500 text-white">
-                  <a href={project.url} target="_blank" rel="noreferrer"><ExternalLink className="w-4 h-4 mr-2" /> Live Demo</a>
-                </Button>
+              <div className="flex flex-wrap gap-3 border-t border-line pt-6">
+                <a href={project.url} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center gap-2 rounded-full bg-brand px-5 text-sm font-medium text-brand-ink">
+                  Visit live site <ArrowUpRight className="h-4 w-4" />
+                </a>
                 {project.github_url && (
-                  <Button asChild variant="outline">
-                    <a href={project.github_url} target="_blank" rel="noreferrer"><Github className="w-4 h-4 mr-2" /> View on GitHub</a>
-                  </Button>
+                  <a href={project.github_url} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center gap-2 rounded-full border border-line px-5 text-sm">
+                    <Github className="h-4 w-4" /> Source code
+                  </a>
                 )}
               </div>
             </div>
@@ -131,42 +107,33 @@ function ProjectDetailsDialog({ project, open, onOpenChange }: { project: Projec
   );
 }
 
-export function Projects() {
+export function Projects({ n }: { n?: number }) {
   const { data: projects = [] } = useQuery(projectsQuery);
   const { data: s } = useQuery(settingsQuery);
   const [active, setActive] = useState<Project | null>(null);
-  const cols = Math.min(4, Math.max(1, s?.projects_columns ?? 3));
-  const gridCols =
-    cols === 4 ? "md:grid-cols-2 lg:grid-cols-4" :
+  const cols = Math.min(4, Math.max(1, s?.projects_columns ?? 2));
+  const grid =
+    cols === 4 ? "md:grid-cols-2 xl:grid-cols-4" :
     cols === 3 ? "md:grid-cols-2 lg:grid-cols-3" :
-    cols === 2 ? "md:grid-cols-2" :
-    "grid-cols-1";
+    cols === 2 ? "md:grid-cols-2" : "grid-cols-1";
+
   return (
-    <motion.section id="projects" className="py-20 px-6 lg:px-4 bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm"
-      initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} transition={{ duration: 0.8 }} viewport={{ once: true }}
-    >
-      <div className="container mx-auto px-6 lg:px-8">
-        <motion.h2
-          className="text-4xl font-bold text-center mb-16 bg-gradient-to-r from-slate-900 to-green-900 dark:from-slate-100 dark:to-green-300 bg-clip-text text-transparent"
-          initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} viewport={{ once: true }}
-        >Featured Projects</motion.h2>
-
-        <div className={`grid gap-8 ${gridCols}`}>
-          <AnimatePresence>
-            {projects.map((project, index) => (
-              <motion.div key={project.id}
-                initial={{ opacity: 0, y: 50 }} whileInView={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.1, duration: 0.8 }} viewport={{ once: true }}
-                whileHover={{ y: -10 }} className="group h-full"
-              >
-                <ProjectCardView project={project} onView={() => setActive(project)} />
-              </motion.div>
-            ))}
-          </AnimatePresence>
+    <section id="projects" className="py-24 sm:py-32">
+      <Container>
+        <SectionHeader
+          n={n} label="Selected work"
+          title={<>Things I've <Em>designed &amp; built</Em></>}
+          aside={<span>{pad2(projects.length)} projects</span>}
+        />
+        <div className={`grid grid-cols-1 gap-x-8 gap-y-14 ${grid}`}>
+          {projects.map((p, i) => (
+            <Reveal key={p.id} delay={(i % cols) * 0.07}>
+              <ProjectCard project={p} index={i} onView={() => setActive(p)} />
+            </Reveal>
+          ))}
         </div>
-      </div>
-
-      <ProjectDetailsDialog project={active} open={!!active} onOpenChange={(v) => !v && setActive(null)} />
-    </motion.section>
+      </Container>
+      <ProjectDialog project={active} onClose={() => setActive(null)} />
+    </section>
   );
 }

@@ -242,8 +242,10 @@
 }
 
 /* Profile picture: a little smaller on phones, and never wider than the screen */
-.avatar { width: min(calc(var(--avatar) * 0.87), 72vw); }
-@media (min-width: 640px) { .avatar { width: var(--avatar); } }
+.avatar { --w: min(calc(var(--avatar) * 0.87), 72vw); width: var(--w); }
+@media (min-width: 640px) { .avatar { --w: var(--avatar); } }
+@keyframes avatar-turn { to { rotate: 360deg; } }
+.avatar-turn { animation: avatar-turn 24s linear infinite; }
 
 /* Space between sections (Admin → Layout & spacing); a third smaller on phones */
 .sec { padding-top: calc(var(--pt, 96px) * 0.67); }
@@ -315,7 +317,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .aurora, .text-gradient, .ring-spin, .btn-glow, .btn-glow::before, .marquee, .rise, .title-in, .animate-fade-up, .hero-slide img, .slide-progress { animation: none !important; }
+  .aurora, .text-gradient, .ring-spin, .btn-glow, .btn-glow::before, .marquee, .rise, .title-in, .animate-fade-up, .hero-slide img, .slide-progress, .avatar-turn { animation: none !important; }
   .js .reveal { opacity: 1; transform: none; transition: none; }
   html { scroll-behavior: auto !important; }
 }

@@ -38,7 +38,12 @@ export type AvatarConfig = {
   background_opacity?: number;
   ring?: boolean;
   zoom?: number;
+  /** Up/down and left/right, in percent */
   shift?: number;
+  shift_x?: number;
+  /** inside: cut to the shape. popout: the top may rise out of it. free: not cut at all */
+  fit?: "inside" | "popout" | "free";
+  decor?: string;
 };
 
 /** Hero carousel + hero text options, edited in Admin → Hero carousel. */

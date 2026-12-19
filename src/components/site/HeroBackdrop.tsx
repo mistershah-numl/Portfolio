@@ -51,11 +51,12 @@ type Slides = ReturnType<typeof useHeroSlides>;
 
 export function HeroPictures({ h }: { h: Slides }) {
   // Only the visible picture is downloaded first; the next one is fetched once the page is idle.
+  // At most three are kept on the page (leaving, showing, coming), so any number of pictures stays fast.
   const [seen, setSeen] = useState<number[]>([0]);
   useEffect(() => {
     const next = h.count ? (h.current + 1) % h.count : 0;
-    setSeen((p) => (p.includes(h.current) ? p : [...p, h.current]));
-    const id = setTimeout(() => setSeen((p) => (p.includes(next) ? p : [...p, next])), 1500);
+    setSeen((p) => [...p.filter((i) => i !== h.current).slice(-1), h.current]);
+    const id = setTimeout(() => setSeen([h.current, next]), 2000);
     return () => clearTimeout(id);
   }, [h.current, h.count]);
 
@@ -96,6 +97,10 @@ export function HeroArrows({ h }: { h: Slides }) {
   );
 }
 
+/** With more pictures than this, a "3 / 24" counter replaces the dots. */
+const MAX_DOTS = 8;
+const step = "grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition hover:text-foreground";
+
 export function HeroControls({ h }: { h: Slides }) {
   const caption = h.slides[h.current]?.caption;
   if (!h.showControls && !caption) return null;
@@ -104,7 +109,16 @@ export function HeroControls({ h }: { h: Slides }) {
       {caption && <p key={h.current} className="title-in text-sm font-medium text-foreground/80">{caption}</p>}
       {h.showControls && (
         <div className="glass flex items-center gap-1 rounded-full p-1" role="group" aria-label="Background slideshow">
-          {h.slides.map((sl, i) => (
+          {h.count > MAX_DOTS ? (
+            <>
+              <button onClick={() => h.go(h.current - 1)} className={step} aria-label="Previous picture"><ChevronLeft className="h-4 w-4" /></button>
+              <span className="min-w-16 text-center text-xs font-medium tabular-nums">
+                {h.current + 1} / {h.count}
+                <span className="mt-1 block h-1 overflow-hidden rounded-full bg-foreground/20"><span key={`${h.current}-${h.playing}`} className={`block h-full rounded-full bg-gradient-to-r from-g1 to-g2 ${h.playing ? "slide-progress" : ""}`} style={{ animationDuration: `${h.seconds}s` }} /></span>
+              </span>
+              <button onClick={() => h.go(h.current + 1)} className={step} aria-label="Next picture"><ChevronRight className="h-4 w-4" /></button>
+            </>
+          ) : h.slides.map((sl, i) => (
             <button key={sl.id} onClick={() => h.go(i)} aria-label={`Show background ${i + 1} of ${h.count}`} aria-current={i === h.current}
               className="grid h-8 place-items-center px-1.5">
               <span className={`block h-1.5 overflow-hidden rounded-full bg-foreground/20 transition-all duration-500 ${i === h.current ? "w-9" : "w-1.5"}`}>

@@ -25,16 +25,16 @@ export function HeroTab() {
     },
   });
   const refresh = () => qc.invalidateQueries({ queryKey: ["hero_slides"] });
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
 
   async function upload(e: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
     e.target.value = "";
     if (!files.length) return;
-    setBusy(true);
     let order = Math.max(0, ...(slides ?? []).map((s) => s.sort_order));
     let ok = 0;
-    for (const file of files) {
+    for (const [i, file] of files.entries()) {
+      setBusy(files.length > 1 ? `Adding ${i + 1} of ${files.length}…` : "Adding…");
       try {
         const { url } = await uploadTo("hero", file, 2000);
         const { error } = await db.from("hero_slides").insert({ image_url: url, sort_order: (order += 10) });
@@ -42,7 +42,7 @@ export function HeroTab() {
         ok++;
       } catch (err) { toast.error(`${file.name}: ${(err as Error).message}`); }
     }
-    setBusy(false);
+    setBusy(null);
     if (ok) { toast.success(ok === 1 ? "Picture added" : `${ok} pictures added`); refresh(); }
   }
 
@@ -54,11 +54,11 @@ export function HeroTab() {
     <div className="space-y-6">
       <TabIntro title="Hero carousel" action={
         <label className="cursor-pointer">
-          <input type="file" accept="image/*" multiple className="hidden" onChange={upload} disabled={busy} />
-          <Button asChild><span>{busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}Add pictures</span></Button>
+          <input type="file" accept="image/*" multiple className="hidden" onChange={upload} disabled={!!busy} />
+          <Button asChild><span>{busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}{busy ?? "Add pictures"}</span></Button>
         </label>
       }>
-        The pictures that slide behind your name. Wide photos (landscape) work best; big files are shrunk for you.
+        Add as many pictures as you like; you can choose several at once. Wide photos (landscape) work best; big files are shrunk for you.
       </TabIntro>
 
       {slides.length === 0 && (

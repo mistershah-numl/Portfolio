@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Loader2, RotateCcw, Save } from "lucide-react";
 import { settingsQuery, type AvatarConfig } from "@/lib/site-data";
-import { AVATAR_DEFAULTS, AVATAR_SHAPES, Avatar, avatarConfig, type AvatarShape } from "@/components/site/Avatar";
+import { AVATAR_DECOR, AVATAR_DEFAULTS, AVATAR_SHAPES, AVATAR_TEMPLATES, Avatar, avatarConfig, type AvatarDecor, type AvatarShape } from "@/components/site/Avatar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -12,6 +12,13 @@ import { F, MediaPicker, TabIntro, UpgradeNotice, db } from "./shared";
 const BACKGROUNDS: { value: Required<AvatarConfig>["background"]; label: string }[] = [
   { value: "page", label: "Same as page" }, { value: "none", label: "See-through" }, { value: "gradient", label: "Colourful" }, { value: "color", label: "My colour" },
 ];
+
+const FITS: { value: Required<AvatarConfig>["fit"]; label: string; help: string }[] = [
+  { value: "inside", label: "Stay inside", help: "The photo is cut to the shape." },
+  { value: "popout", label: "Pop out", help: "Your head rises out of the top; the rest stays inside. Raise the zoom to pop out more." },
+  { value: "free", label: "No cutting", help: "The whole photo shows, even outside the shape." },
+];
+const pickCls = (on: boolean) => `flex flex-col items-center justify-between gap-2 rounded-xl border p-3 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${on ? "border-primary ring-1 ring-primary" : "hover:border-primary/50"}`;
 
 function Slider({ label, unit, value, min, max, step = 1, onChange }: { label: string; unit: string; value: number; min: number; max: number; step?: number; onChange: (n: number) => void }) {
   return (
@@ -60,12 +67,39 @@ export function AvatarTab() {
 
         <div className="space-y-6">
           <Card className="space-y-4 p-6">
+            <div><h3 className="font-semibold">Templates</h3><p className="mt-1 text-sm text-muted-foreground">Start from a ready-made look, then change anything below.</p></div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {AVATAR_TEMPLATES.map(({ name, look }) => {
+                const full = avatarConfig(look);
+                const on = JSON.stringify(full) === JSON.stringify(avatarConfig(c));
+                return (
+                  <button key={name} type="button" aria-pressed={on} onClick={() => setC(full)} className={pickCls(on)}>
+                    <span className="grid h-32 w-full place-items-center overflow-hidden" aria-hidden><div className={full.decor === "code" ? "scale-[0.6]" : "scale-90"}><Avatar url={s.avatar_url} name={s.full_name} config={{ ...full, size: full.shape === "arch" ? 64 : 72 }} /></div></span>
+                    {name}
+                  </button>
+                );
+              })}
+            </div>
+          </Card>
+
+          <Card className="space-y-4 p-6">
+            <h3 className="font-semibold">How the photo sits in the shape</h3>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Photo fit">
+              {FITS.map((f) => <Button key={f.value} type="button" size="sm" variant={c.fit === f.value ? "default" : "outline"} aria-pressed={c.fit === f.value} onClick={() => set({ fit: f.value, ...(f.value !== "inside" && c.zoom <= 100 ? { zoom: 120 } : {}) })}>{f.label}</Button>)}
+            </div>
+            <p className="text-sm text-muted-foreground">{FITS.find((f) => f.value === c.fit)!.help}</p>
+            <Slider label="Zoom" unit="%" min={50} max={250} value={c.zoom} onChange={(zoom) => set({ zoom })} />
+            <Slider label="Move up or down" unit="%" min={-50} max={50} value={c.shift} onChange={(shift) => set({ shift })} />
+            <Slider label="Move left or right" unit="%" min={-50} max={50} value={c.shift_x} onChange={(shift_x) => set({ shift_x })} />
+          </Card>
+
+          <Card className="space-y-4 p-6">
             <h3 className="font-semibold">Shape</h3>
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
               {(Object.keys(AVATAR_SHAPES) as AvatarShape[]).map((shape) => (
                 <button key={shape} type="button" aria-pressed={c.shape === shape} onClick={() => set({ shape })}
-                  className={`flex flex-col items-center justify-between gap-2 rounded-xl border p-3 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${c.shape === shape ? "border-primary ring-1 ring-primary" : "hover:border-primary/50"}`}>
-                  <span className="grid h-24 place-items-center" aria-hidden><Avatar url={s.avatar_url} name={s.full_name} config={{ ...c, shape, size: 60, ring: false, background: "gradient", background_opacity: 100, opacity: 100 }} /></span>
+                  className={pickCls(c.shape === shape)}>
+                  <span className="grid h-24 place-items-center" aria-hidden><Avatar url={s.avatar_url} name={s.full_name} config={{ shape, size: 64, ring: false, background: "gradient" }} /></span>
                   {AVATAR_SHAPES[shape].label}
                 </button>
               ))}
@@ -77,9 +111,12 @@ export function AvatarTab() {
               <Button type="button" size="sm" variant="outline" onClick={() => setC({ ...AVATAR_DEFAULTS })}><RotateCcw className="mr-2 h-4 w-4" />Back to normal</Button></div>
             <Slider label="Size" unit="px" min={64} max={360} step={2} value={c.size} onChange={(size) => set({ size })} />
             <Slider label="Picture opacity" unit="%" min={10} max={100} value={c.opacity} onChange={(opacity) => set({ opacity })} />
-            <Slider label="Zoom inside the shape" unit="%" min={50} max={250} value={c.zoom} onChange={(zoom) => set({ zoom })} />
-            <Slider label="Move up or down" unit="%" min={-50} max={50} value={c.shift} onChange={(shift) => set({ shift })} />
             <label className="flex items-center gap-3 text-sm"><Switch checked={c.ring} onCheckedChange={(ring) => set({ ring })} />Spinning colour ring</label>
+            <div className="space-y-2"><p className="text-sm font-medium">Decoration around it</p>
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Decoration">
+                {(Object.keys(AVATAR_DECOR) as AvatarDecor[]).map((k) => <Button key={k} type="button" size="sm" variant={c.decor === k ? "default" : "outline"} aria-pressed={c.decor === k} onClick={() => set({ decor: k })}>{AVATAR_DECOR[k]}</Button>)}
+              </div>
+            </div>
           </Card>
 
           <Card className="space-y-5 p-6">

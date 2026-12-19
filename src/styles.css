@@ -241,6 +241,14 @@
     radial-gradient(40% 35% at 65% 0%, color-mix(in oklch, var(--g3) calc(var(--aurora-strength) * 0.22), transparent), transparent 75%);
 }
 
+/* Space between sections (Admin → Layout & spacing); a third smaller on phones */
+.sec { padding-top: calc(var(--pt, 96px) * 0.67); }
+.sec, .sec-below { padding-bottom: calc(var(--pb, 96px) * 0.67); }
+@media (min-width: 640px) {
+  .sec { padding-top: var(--pt, 96px); }
+  .sec, .sec-below { padding-bottom: var(--pb, 96px); }
+}
+
 /* Hero picture carousel */
 .hero-pictures {
   position: absolute; inset: 0; z-index: -2; overflow: hidden; pointer-events: none;

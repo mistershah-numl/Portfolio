@@ -45,7 +45,7 @@ export function Section({
   const title = custom ? own?.title : defaults.title;
   const highlight = custom ? own?.highlight : defaults.highlight;
   return (
-    <section id={id} className={cn("relative py-16 sm:py-24", className)}>
+    <section id={id} className={cn("sec relative", className)}>
       <Container>
         <Reveal className="mx-auto mb-12 max-w-2xl text-center sm:mb-14">
           <Badge><span className="h-1.5 w-1.5 rounded-full bg-gradient-to-r from-g1 to-g2" />{eyebrow}</Badge>

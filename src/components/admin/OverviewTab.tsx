@@ -82,6 +82,7 @@ export function OverviewTab({ goTo }: { goTo: (tab: string) => void }) {
 
   return (
     <div className="space-y-6">
+      {!needsUpgrade && settings && settings.layout === undefined && <UpgradeNotice feature="Layout options and the admin lock" file="upgrade-layout-admin-lock.sql" />}
       {needsUpgrade && <UpgradeNotice feature="Awards, research, the hero carousel and documents" />}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
@@ -149,7 +150,8 @@ export function OverviewTab({ goTo }: { goTo: (tab: string) => void }) {
   );
 }
 
-function LivePreview() {
+/** `version` changes after a save, which reloads the preview. */
+export function LivePreview({ version = 0 }: { version?: number }) {
   const [phone, setPhone] = useState(false);
   const [n, setN] = useState(0);
   return (
@@ -160,7 +162,7 @@ function LivePreview() {
         <Button size="sm" variant={phone ? "default" : "outline"} aria-pressed={phone} onClick={() => setPhone(true)}><Smartphone className="mr-2 h-4 w-4" />Phone</Button>
         <Button size="sm" variant="outline" onClick={() => setN((x) => x + 1)}><RefreshCw className="mr-2 h-4 w-4" />Refresh</Button>
       </div>
-      <iframe key={n} src="/" title="Live preview of your site" className={`mx-auto block h-[680px] rounded-xl border bg-background transition-[width] ${phone ? "w-[390px] max-w-full" : "w-full"}`} />
+      <iframe key={`${n}-${version}`} src="/" title="Live preview of your site" className={`mx-auto block h-[680px] rounded-xl border bg-background transition-[width] ${phone ? "w-[390px] max-w-full" : "w-full"}`} />
     </Card>
   );
 }

@@ -22,7 +22,7 @@ export function ContactCTA({ onContact }: { onContact: () => void }) {
   }
 
   return (
-    <section id="contact" className="py-16 sm:py-24">
+    <section id="contact" className="sec">
       <Container>
         <Reveal>
           <div className="glass relative isolate overflow-hidden rounded-[2rem] px-6 py-14 text-center sm:px-12 sm:py-20">

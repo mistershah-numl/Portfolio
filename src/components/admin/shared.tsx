@@ -219,13 +219,13 @@ export function InlineInput({ table, id, field, value, type = "text", min, max, 
 }
 
 /** Shown when the database upgrade script hasn't been run yet. */
-export function UpgradeNotice({ feature }: { feature: string }) {
+export function UpgradeNotice({ feature, file = "upgrade-awards-carousel.sql" }: { feature: string; file?: string }) {
   return (
     <Card className="flex gap-4 border-amber-500/40 bg-amber-500/10 p-5">
       <DatabaseZap className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
       <div className="space-y-1 text-sm">
         <p className="font-semibold">{feature} needs a one-time database upgrade</p>
-        <p className="text-muted-foreground">Open Supabase → SQL Editor → New query, paste the file <code>supabase/upgrade-awards-carousel.sql</code> and click Run. It only adds things; your data stays as it is. Then refresh this page.</p>
+        <p className="text-muted-foreground">Open Supabase → SQL Editor → New query, paste the file <code>supabase/{file}</code> and click Run. It only adds things; your data stays as it is. Then refresh this page.</p>
       </div>
     </Card>
   );

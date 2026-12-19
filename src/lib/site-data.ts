@@ -40,6 +40,17 @@ export type HeroConfig = {
   secondary_cta?: string;
 };
 
+export type AwardsLayout = { style: "carousel" | "grid"; rows: 1 | 2 | 3; columns: 2 | 3 | 4; split: boolean };
+/** Edited in Admin → Layout & spacing. Gaps are pixels on a computer. */
+export type LayoutConfig = {
+  awards?: Partial<AwardsLayout>;
+  /** Space between sections */
+  gap?: number;
+  /** Own space below a section, by section key */
+  gaps?: Record<string, number>;
+};
+export const DEFAULT_GAP = 192;
+
 export type SiteSettings = {
   id: string;
   brand_name: string;
@@ -75,6 +86,7 @@ export type SiteSettings = {
   theme_dark: ThemeTokens;
   navbar: NavbarConfig;
   hero_config?: HeroConfig;
+  layout?: LayoutConfig;
 };
 
 export type NavItem = { id: string; label: string; target: string; sort_order: number; enabled: boolean };
@@ -192,6 +204,23 @@ export const footerLinksQuery = queryOptions({
 export function autoThumbnail(url: string): string {
   const clean = url.replace(/^https?:\/\//, "").replace(/\/$/, "");
   return `https://api.microlink.io/?url=${encodeURIComponent(url)}&screenshot=true&meta=false&embed=screenshot.url&screenshot.fullPage=false&viewport.width=1280&viewport.height=800&_=${encodeURIComponent(clean)}`;
+}
+
+/** Awards layout with safe fallbacks for anything missing or odd. */
+export function awardsLayout(s: SiteSettings | null | undefined): AwardsLayout {
+  const a = s?.layout?.awards ?? {};
+  return {
+    style: a.style === "grid" ? "grid" : "carousel",
+    rows: a.rows === 2 || a.rows === 3 ? a.rows : 1,
+    columns: a.columns === 2 || a.columns === 4 ? a.columns : 3,
+    split: a.split === true,
+  };
+}
+
+/** Space below a section. */
+export function gapAfter(s: SiteSettings | null | undefined, key: string): number {
+  const v = Number(s?.layout?.gaps?.[key] ?? s?.layout?.gap ?? DEFAULT_GAP);
+  return Number.isFinite(v) ? Math.min(400, Math.max(0, v)) : DEFAULT_GAP;
 }
 
 /** True when a table hasn't been created yet (upgrade SQL not run). */

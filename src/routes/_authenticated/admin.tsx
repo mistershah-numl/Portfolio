@@ -25,17 +25,17 @@ import {
   Save, Upload, Plus, Trash2, LogOut, ExternalLink, Loader2, Pencil,
   User, ListChecks, Layers, FolderKanban, Briefcase, Inbox, Sparkles, Settings as SettingsIcon, Globe,
   LayoutList, ArrowUp, ArrowDown, Building2, Mail, KeyRound, Lock, Eye, EyeOff, ShieldAlert,
-  Image as ImageIcon, Palette, PanelTop, ShieldCheck, RotateCcw, X, LayoutDashboard, GalleryHorizontalEnd, Trophy, FolderOpen, BookOpenText,
+  Image as ImageIcon, Palette, PanelTop, ShieldCheck, RotateCcw, X, LayoutDashboard, GalleryHorizontalEnd, Trophy, FolderOpen, BookOpenText, LayoutTemplate,
 } from "lucide-react";
 import { IconPickerButton, type IconChoice } from "@/components/admin/IconPicker";
-import { useServerFn } from "@tanstack/react-start";
-import { listAdmins, promoteAdminByEmail, revokeAdmin, updateAdminPassword } from "@/lib/admin.functions";
 import { cleanDocs, type Doc, type ThemeTokens, type NavbarConfig } from "@/lib/site-data";
 import { DocumentsEditor, F, InlineInput, MediaPicker, OrderButtons, UpgradeNotice, removeRow, useUploading } from "@/components/admin/shared";
 import { OverviewTab } from "@/components/admin/OverviewTab";
 import { HeroTab } from "@/components/admin/HeroTab";
 import { AwardsTab } from "@/components/admin/AwardsTab";
 import { ResearchTab } from "@/components/admin/ResearchTab";
+import { LayoutTab } from "@/components/admin/LayoutTab";
+import { AdminsTab } from "@/components/admin/AdminsTab";
 import { FilesTab } from "@/components/admin/FilesTab";
 
 export const Route = createFileRoute("/_authenticated/admin")({
@@ -43,7 +43,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
   component: AdminPage,
 });
 
-type Section = "overview" | "hero" | "awards" | "research" | "files" | "settings" | "branding" | "theme" | "navbar" | "seo" | "menu" | "sections" | "highlights" | "skills" | "experience" | "projects" | "services" | "footer" | "messages" | "email" | "env" | "admins";
+type Section = "overview" | "hero" | "awards" | "research" | "layout" | "files" | "settings" | "branding" | "theme" | "navbar" | "seo" | "menu" | "sections" | "highlights" | "skills" | "experience" | "projects" | "services" | "footer" | "messages" | "email" | "env" | "admins";
 const sections: { id: Section; label: string; icon: typeof User; group: string }[] = [
   { id: "overview",   label: "Overview",         icon: LayoutDashboard, group: "Dashboard" },
   { id: "hero",       label: "Hero carousel",    icon: GalleryHorizontalEnd, group: "Content" },
@@ -53,6 +53,7 @@ const sections: { id: Section; label: string; icon: typeof User; group: string }
   { id: "navbar",     label: "Navbar",           icon: PanelTop, group: "Appearance" },
   { id: "seo",        label: "SEO & Metadata",   icon: Globe, group: "Content" },
   { id: "menu",       label: "Navigation",       icon: ListChecks, group: "Content" },
+  { id: "layout",     label: "Layout & spacing", icon: LayoutTemplate, group: "Layout" },
   { id: "sections",   label: "Page sections",    icon: LayoutList, group: "Layout" },
   { id: "highlights", label: "About highlights", icon: Sparkles, group: "Content" },
   { id: "skills",     label: "Skills",           icon: Layers, group: "Content" },
@@ -97,6 +98,7 @@ function AdminPage() {
               {active === "overview"   && <OverviewTab goTo={(t) => setActive(t as Section)} />}
               {active === "hero"       && <HeroTab />}
               {active === "research"   && <ResearchTab />}
+              {active === "layout"     && <LayoutTab />}
               {active === "awards"     && <AwardsTab />}
               {active === "files"      && <FilesTab />}
               {active === "settings"   && <SettingsTab />}
@@ -255,7 +257,7 @@ function SettingsTab() {
 
       <Button onClick={() => {
           // Leave the fields other tabs own (theme, navbar, SEO, logo, hero) untouched
-          const { id: _id, theme_light: _l, theme_dark: _d, navbar: _n, hero_config: _h, seo_title: _s1, seo_description: _s2, seo_og_image: _s3,
+          const { id: _id, theme_light: _l, theme_dark: _d, navbar: _n, hero_config: _h, layout: _y, seo_title: _s1, seo_description: _s2, seo_og_image: _s3,
             favicon_url: _f, logo_url: _g1, logo_text: _g2, logo_width_px: _g3, logo_show_brackets: _g4, ...mine } = form;
           save.mutate({ ...mine, titles: titles.split(",").map(s=>s.trim()).filter(Boolean) });
         }}
@@ -2250,134 +2252,5 @@ function NavbarColors({ title, nb, setNb, mode, themeDefaults }: { title: string
         );
       })}
     </Card>
-  );
-}
-
-/* -------------------- Admins tab -------------------- */
-function AdminsTab() {
-  const list = useServerFn(listAdmins);
-  const promote = useServerFn(promoteAdminByEmail);
-  const revoke = useServerFn(revokeAdmin);
-  const updatePw = useServerFn(updateAdminPassword);
-
-  const { data: admins = [], refetch, isLoading } = useQuery({
-    queryKey: ["admins"],
-    queryFn: () => list(),
-  });
-
-  const [email, setEmail] = useState("");
-  const [gate, setGate] = useState<null | { action: "promote" } | { action: "revoke"; id: string; email: string } | { action: "pw"; id: string; email: string }>(null);
-  const [newPw, setNewPw] = useState("");
-  const [myPw, setMyPw] = useState("");
-
-  async function selfChangePw() {
-    if (newPw.length < 8) { toast.error("Min 8 chars"); return; }
-    const { data: userRes } = await supabase.auth.getUser();
-    if (!userRes.user) return;
-    const { error } = await supabase.auth.updateUser({ password: newPw });
-    if (error) toast.error(error.message);
-    else { toast.success("Your password was changed"); setNewPw(""); }
-  }
-
-  return (
-    <div className="space-y-6">
-      <Card className="p-6 space-y-3">
-        <h3 className="font-semibold flex items-center gap-2"><KeyRound className="h-4 w-4" /> Change my password</h3>
-        <div className="flex gap-2 items-end max-w-md">
-          <F label="New password (8+ chars)"><Input type="password" value={newPw} onChange={e => setNewPw(e.target.value)} /></F>
-          <Button onClick={selfChangePw} className="gradient-bg text-primary-foreground border-0">Update</Button>
-        </div>
-      </Card>
-
-      <Card className="p-6 space-y-3">
-        <h3 className="font-semibold flex items-center gap-2"><ShieldCheck className="h-4 w-4" /> Admin members</h3>
-        <p className="text-xs text-muted-foreground">Any admin can promote other users or reset their password. The user must sign up first via <code>/auth</code>.</p>
-
-        <div className="flex gap-2 items-end">
-          <F label="Promote user by email"><Input value={email} onChange={e => setEmail(e.target.value)} placeholder="user@example.com" /></F>
-          <Button onClick={() => { if (email) setGate({ action: "promote" }); }} className="gradient-bg text-primary-foreground border-0">
-            <Plus className="h-4 w-4 mr-1" /> Promote
-          </Button>
-        </div>
-
-        {isLoading ? <Loader2 className="animate-spin h-4 w-4" /> : (
-          <Table>
-            <TableHeader><TableRow><TableHead>Email</TableHead><TableHead>Since</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
-            <TableBody>
-              {admins.map(a => (
-                <TableRow key={a.user_id}>
-                  <TableCell className="font-mono text-xs">{a.email}</TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{new Date(a.created_at).toLocaleDateString()}</TableCell>
-                  <TableCell className="text-right space-x-2">
-                    <Button variant="outline" size="sm" onClick={() => setGate({ action: "pw", id: a.user_id, email: a.email })}><KeyRound className="h-3.5 w-3.5 mr-1" />Change password</Button>
-                    <Button variant="outline" size="sm" className="text-destructive" onClick={() => setGate({ action: "revoke", id: a.user_id, email: a.email })}><Trash2 className="h-3.5 w-3.5 mr-1" />Revoke</Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-              {admins.length === 0 && <TableRow><TableCell colSpan={3} className="text-sm text-muted-foreground">No admins yet.</TableCell></TableRow>}
-            </TableBody>
-          </Table>
-        )}
-      </Card>
-
-      <PasswordGateDialog
-        open={gate?.action === "promote"}
-        title={`Confirm promoting ${email} to admin`}
-        onCancel={() => setGate(null)}
-        onVerified={async () => {
-          setGate(null);
-          try { await promote({ data: { email } }); toast.success("Promoted"); setEmail(""); refetch(); }
-          catch (e) { toast.error((e as Error).message); }
-        }}
-      />
-      <PasswordGateDialog
-        open={gate?.action === "revoke"}
-        title={gate?.action === "revoke" ? `Revoke admin from ${gate.email}?` : ""}
-        onCancel={() => setGate(null)}
-        onVerified={async () => {
-          if (gate?.action !== "revoke") return;
-          const id = gate.id; setGate(null);
-          try { await revoke({ data: { user_id: id } }); toast.success("Revoked"); refetch(); }
-          catch (e) { toast.error((e as Error).message); }
-        }}
-      />
-      <ChangePasswordDialog
-        open={gate?.action === "pw"}
-        email={gate?.action === "pw" ? gate.email : ""}
-        onCancel={() => setGate(null)}
-        onSubmit={async (pw) => {
-          if (gate?.action !== "pw") return;
-          const id = gate.id;
-          const ok = await verifyAdminPassword(myPw);
-          if (!ok) { toast.error("Your password is incorrect"); return; }
-          try { await updatePw({ data: { user_id: id, new_password: pw } }); toast.success("Password updated"); setGate(null); setMyPw(""); }
-          catch (e) { toast.error((e as Error).message); }
-        }}
-        myPassword={myPw}
-        setMyPassword={setMyPw}
-      />
-    </div>
-  );
-}
-
-function ChangePasswordDialog({ open, email, onCancel, onSubmit, myPassword, setMyPassword }: {
-  open: boolean; email: string; onCancel: () => void; onSubmit: (newPw: string) => void;
-  myPassword: string; setMyPassword: (v: string) => void;
-}) {
-  const [pw, setPw] = useState("");
-  return (
-    <Dialog open={open} onOpenChange={(v) => !v && onCancel()}>
-      <DialogContent className="max-w-md">
-        <DialogHeader><DialogTitle>Change password for {email}</DialogTitle></DialogHeader>
-        <div className="space-y-3">
-          <F label="Your admin password (to authorize)"><Input type="password" value={myPassword} onChange={e => setMyPassword(e.target.value)} /></F>
-          <F label="New password for this user (8+ chars)"><Input type="password" value={pw} onChange={e => setPw(e.target.value)} /></F>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={onCancel}>Cancel</Button>
-          <Button onClick={() => { if (pw.length >= 8) { onSubmit(pw); setPw(""); } else toast.error("Min 8 chars"); }} className="gradient-bg text-primary-foreground border-0">Update</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }

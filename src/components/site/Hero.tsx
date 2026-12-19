@@ -72,7 +72,7 @@ export function Hero({ onContact }: { onContact: () => void }) {
   ];
 
   return (
-    <section id="top" className="relative isolate overflow-hidden pb-16 pt-28 sm:pb-20 sm:pt-36">
+    <section id="top" className="sec-below relative isolate overflow-hidden pt-28 sm:pt-36">
       <HeroPictures h={slides} />
       <div className="aurora" aria-hidden />
       <div className="dots" aria-hidden />

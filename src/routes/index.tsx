@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useState, type CSSProperties } from "react";
 
 import { useQuery } from "@tanstack/react-query";
 import { Header } from "@/components/site/Header";
@@ -16,7 +16,7 @@ import { ContactCTA } from "@/components/site/ContactCTA";
 import { usePageEffects } from "@/components/site/primitives";
 import {
   pageSectionsQuery, settingsQuery, navQuery, skillsQuery, servicesQuery, projectsQuery,
-  aboutHighlightsQuery, footerLinksQuery, experiencesQuery, awardsQuery, heroSlidesQuery, publicationsQuery,
+  aboutHighlightsQuery, footerLinksQuery, experiencesQuery, awardsQuery, heroSlidesQuery, publicationsQuery, gapAfter,
 } from "@/lib/site-data";
 import { SITE_URL, buildHomeJsonLd, homeMeta, jsonLd } from "@/lib/seo";
 
@@ -79,6 +79,7 @@ function Index() {
   const [loaded, setLoaded] = useState(false);
   const openWith = (s?: string) => { setSubject(s); setLoaded(true); setOpen(true); };
   const { data: sections = [] } = useQuery(pageSectionsQuery);
+  const { data: settings } = useQuery(settingsQuery);
   usePageEffects();
 
   const enabled = new Map(sections.map(s => [s.key, s]));
@@ -113,7 +114,14 @@ function Index() {
       <div className="ambient" aria-hidden />
       <Header onContact={() => openWith()} />
       <main>
-        {ordered.map(render)}
+        {ordered.map((key, i) => {
+          // Each gap is shared: half below one section, half above the next
+          const gap = {
+            "--pt": i ? `${gapAfter(settings, ordered[i - 1]) / 2}px` : undefined,
+            "--pb": `${gapAfter(settings, key) / 2}px`,
+          } as CSSProperties;
+          return <div key={key} className="contents" style={gap}>{render(key)}</div>;
+        })}
       </main>
       <Footer />
       {loaded && (

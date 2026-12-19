@@ -6,7 +6,6 @@ import { useTheme } from "@/lib/theme";
 import { settingsQuery, navQuery, type NavbarConfig } from "@/lib/site-data";
 import { btn } from "./primitives";
 
-// Literal class strings so Tailwind can see them.
 const BP: Record<string, { desktop: string; mobile: string }> = {
   sm: { desktop: "hidden sm:flex", mobile: "sm:hidden" },
   md: { desktop: "hidden md:flex", mobile: "md:hidden" },
@@ -21,14 +20,14 @@ export function Logo() {
   const legacy = s?.brand_name?.match(/^<\s*(.+?)\s*\/>$/);
   const name = text === "MisterShah" && legacy ? legacy[1] : text;
   if (s?.logo_url) {
-    return <img src={s.logo_url} alt={name} width={s.logo_width_px ?? 40} style={{ width: s.logo_width_px ?? 40, height: "auto", maxHeight: 40 }} className="object-contain" />;
+    return <img src={s.logo_url} alt={name} width={s.logo_width_px ?? 40} style={{ width: s.logo_width_px ?? 40, height: "auto", maxHeight: 36 }} className="object-contain" />;
   }
   const brackets = s?.logo_show_brackets ?? true;
   return (
-    <span className="text-[17px] font-extrabold tracking-tight">
-      {brackets && <span className="text-primary">&lt;</span>}
+    <span className="text-[15px] font-bold tracking-tight">
+      {brackets && <span className="text-gradient">&lt;</span>}
       {name}
-      {brackets && <span className="text-primary"> /&gt;</span>}
+      {brackets && <span className="text-gradient"> /&gt;</span>}
     </span>
   );
 }
@@ -38,6 +37,7 @@ export function Header({ onContact }: { onContact: () => void }) {
   const { data: nav = [] } = useQuery(navQuery);
   const { resolved, setTheme } = useTheme();
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
 
   const nb: NavbarConfig = settings?.navbar ?? {};
   const bp = BP[nb.mobile_breakpoint ?? "lg"] ?? BP.lg;
@@ -48,69 +48,58 @@ export function Header({ onContact }: { onContact: () => void }) {
   const linkStyle: CSSProperties = text ? { color: text } : {};
 
   useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 20);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => { window.removeEventListener("scroll", onScroll); window.removeEventListener("keydown", onKey); };
   }, []);
 
-  const go = (target: string) => {
-    setOpen(false);
-    if (target === "contact") onContact();
-  };
+  const linkCls = "rounded-full px-3.5 py-1.5 text-[13px] font-medium text-muted-foreground transition hover:bg-foreground/[0.06] hover:text-foreground";
 
   return (
-    <header className={`${nb.sticky === false ? "relative" : "sticky"} top-0 z-50 mx-auto max-w-7xl px-3 pt-3 sm:px-6 sm:pt-4 lg:px-8`}>
+    <header className={`${nb.sticky === false ? "absolute" : "fixed"} inset-x-0 top-0 z-50 px-3 pt-3 sm:pt-4`}>
       <div
-        className={`flex items-center justify-between gap-3 rounded-2xl border bg-card/85 px-3 py-2 shadow-soft ${nb.blur === false ? "" : "backdrop-blur-md"}`}
+        className={`glass mx-auto flex max-w-5xl items-center justify-between gap-2 rounded-full py-1.5 pl-4 pr-1.5 transition-shadow duration-300 sm:pl-5 ${scrolled ? "shadow-[0_10px_40px_-15px_rgba(0,0,0,0.35)]" : ""}`}
         style={bg ? { background: bg } : undefined}
       >
-        <Link to="/" className="flex items-center rounded-lg px-2 py-1" aria-label="Home"><Logo /></Link>
+        <Link to="/" aria-label="Home" onClick={() => setOpen(false)}><Logo /></Link>
 
-        <nav className={`${bp.desktop} items-center gap-1`} aria-label="Primary">
+        <nav className={`${bp.desktop} items-center`} aria-label="Primary">
           {nav.map((item) =>
             item.target === "contact" ? (
-              <button key={item.id} onClick={onContact} style={linkStyle}
-                className="rounded-lg px-3.5 py-2 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground">
-                {item.label}
-              </button>
+              <button key={item.id} onClick={onContact} style={linkStyle} className={linkCls}>{item.label}</button>
             ) : (
-              <a key={item.id} href={`#${item.target}`} style={linkStyle}
-                className="rounded-lg px-3.5 py-2 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground">
-                {item.label}
-              </a>
+              <a key={item.id} href={`#${item.target}`} style={linkStyle} className={linkCls}>{item.label}</a>
             ),
           )}
         </nav>
 
-        <div className="flex items-center gap-2">
-          <button onClick={() => setTheme(isDark ? "light" : "dark")} className={btn.icon} aria-label="Toggle dark mode">
+        <div className="flex items-center gap-1.5">
+          <button onClick={() => setTheme(isDark ? "light" : "dark")} className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground transition hover:bg-foreground/[0.06] hover:text-foreground" aria-label="Toggle dark mode">
             <Sun className="h-[18px] w-[18px] dark:hidden" />
             <Moon className="hidden h-[18px] w-[18px] dark:block" />
           </button>
-          <button onClick={onContact} className={`${btn.primary} px-4 py-2.5`}>Hire me</button>
-          <button onClick={() => setOpen((v) => !v)} className={`${btn.icon} ${bp.mobile}`} aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open}>
+          <button onClick={onContact} className={`${btn.glow} px-4 py-2 text-[13px]`}>Hire me</button>
+          <button onClick={() => setOpen((v) => !v)} className={`${bp.mobile} grid h-9 w-9 place-items-center rounded-full text-muted-foreground`} aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open}>
             {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
         </div>
       </div>
 
       {open && (
-        <div className={`${bp.mobile} mt-2 rounded-2xl border bg-card p-2 shadow-lift animate-fade-up`} style={mobileBg ? { background: mobileBg } : undefined}>
+        <div className={`${bp.mobile} glass mx-auto mt-2 max-w-5xl rounded-3xl p-2 shadow-xl animate-fade-up`} style={mobileBg ? { background: mobileBg } : undefined}>
           {nav.map((item) =>
             item.target === "contact" ? (
-              <button key={item.id} onClick={() => go("contact")} style={linkStyle} className="block w-full rounded-xl px-4 py-3 text-left text-base font-medium hover:bg-muted">{item.label}</button>
+              <button key={item.id} style={linkStyle} onClick={() => { setOpen(false); onContact(); }} className="block w-full rounded-2xl px-4 py-3 text-left font-medium hover:bg-foreground/[0.06]">{item.label}</button>
             ) : (
-              <a key={item.id} href={`#${item.target}`} onClick={() => go(item.target)} style={linkStyle} className="block rounded-xl px-4 py-3 text-base font-medium hover:bg-muted">{item.label}</a>
+              <a key={item.id} href={`#${item.target}`} style={linkStyle} onClick={() => setOpen(false)} className="block rounded-2xl px-4 py-3 font-medium hover:bg-foreground/[0.06]">{item.label}</a>
             ),
           )}
-          <div className="grid grid-cols-2 gap-2 p-2">
-            <button onClick={() => go("contact")} className={btn.primary}>Hire me</button>
-            {settings?.resume_url ? (
-              <a href={settings.resume_url} target="_blank" rel="noreferrer" className={btn.secondary}>Résumé</a>
-            ) : (
-              <a href="#projects" onClick={() => setOpen(false)} className={btn.secondary}>Projects</a>
-            )}
-          </div>
+          {settings?.resume_url && (
+            <a href={settings.resume_url} target="_blank" rel="noreferrer" className="block rounded-2xl px-4 py-3 font-medium hover:bg-foreground/[0.06]">Download CV</a>
+          )}
         </div>
       )}
     </header>

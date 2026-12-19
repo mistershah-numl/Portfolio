@@ -11,6 +11,7 @@ import { Services } from "@/components/site/Services";
 import { Experience } from "@/components/site/Experience";
 import { Footer } from "@/components/site/Footer";
 import { ContactCTA } from "@/components/site/ContactCTA";
+import { usePageEffects } from "@/components/site/primitives";
 import {
   pageSectionsQuery, settingsQuery, navQuery, skillsQuery, servicesQuery, projectsQuery,
   aboutHighlightsQuery, footerLinksQuery, experiencesQuery,
@@ -71,6 +72,7 @@ function Index() {
   const [loaded, setLoaded] = useState(false);
   const openWith = (s?: string) => { setSubject(s); setLoaded(true); setOpen(true); };
   const { data: sections = [] } = useQuery(pageSectionsQuery);
+  usePageEffects();
 
   const enabled = new Map(sections.map(s => [s.key, s]));
   const isOn = (key: string) => {
@@ -97,7 +99,7 @@ function Index() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="relative min-h-screen overflow-x-clip bg-background text-foreground">
       <Header onContact={() => openWith()} />
       <main>
         {ordered.map(render)}

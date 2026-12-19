@@ -1,38 +1,45 @@
-import type { ReactNode, HTMLAttributes } from "react";
+import { useEffect, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 export function Container({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cn("mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8", className)}>{children}</div>;
+  return <div className={cn("mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8", className)}>{children}</div>;
 }
 
+/** Fades in once scrolled into view (see useReveal). */
+export function Reveal({ children, className, delay = 0 }: { children: ReactNode; className?: string; delay?: number }) {
+  return <div className={cn("reveal", className)} style={{ "--d": `${delay}s` } as CSSProperties}>{children}</div>;
+}
+
+/** Glass card with a mouse-following spotlight + glowing border. */
 export function Card({ className, children, ...rest }: HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn("rounded-3xl border bg-card text-card-foreground shadow-soft", className)} {...rest}>
+    <div className={cn("spot glass rounded-3xl text-card-foreground", className)} {...rest}>
       {children}
     </div>
   );
 }
 
-export function Eyebrow({ children }: { children: ReactNode }) {
+export function Badge({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <span className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-      <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+    <span className={cn("glass inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium text-muted-foreground", className)}>
       {children}
     </span>
   );
 }
 
 export function Section({
-  id, eyebrow, title, subtitle, children, className,
-}: { id: string; eyebrow: string; title: ReactNode; subtitle?: ReactNode; children: ReactNode; className?: string }) {
+  id, eyebrow, title, highlight, subtitle, children, className,
+}: { id: string; eyebrow: string; title: ReactNode; highlight?: string; subtitle?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section id={id} className={cn("py-12 sm:py-16", className)}>
+    <section id={id} className={cn("relative py-16 sm:py-24", className)}>
       <Container>
-        <header className="mb-8 max-w-2xl sm:mb-10">
-          <Eyebrow>{eyebrow}</Eyebrow>
-          <h2 className="mt-4 text-3xl font-bold tracking-tight text-balance sm:text-4xl lg:text-[2.75rem] lg:leading-[1.1]">{title}</h2>
+        <Reveal className="mx-auto mb-12 max-w-2xl text-center sm:mb-14">
+          <Badge><span className="h-1.5 w-1.5 rounded-full bg-gradient-to-r from-g1 to-g2" />{eyebrow}</Badge>
+          <h2 className="mt-5 text-3xl font-semibold tracking-tight text-balance sm:text-5xl sm:leading-[1.1]">
+            {title}{highlight && <> <span className="text-gradient">{highlight}</span></>}
+          </h2>
           {subtitle && <p className="mt-4 text-base leading-relaxed text-muted-foreground sm:text-lg">{subtitle}</p>}
-        </header>
+        </Reveal>
         {children}
       </Container>
     </section>
@@ -41,22 +48,39 @@ export function Section({
 
 export function Chip({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <span className={cn("inline-flex items-center rounded-lg bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground", className)}>
+    <span className={cn("inline-flex items-center gap-1.5 rounded-full border bg-background/50 px-2.5 py-1 text-xs font-medium text-muted-foreground", className)}>
       {children}
     </span>
   );
 }
 
-/** Shared button styles (plain anchors/buttons — no extra JS). */
 export const btn = {
-  primary:
-    "inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-soft transition hover:brightness-110 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-  secondary:
-    "inline-flex items-center justify-center gap-2 rounded-xl border bg-card px-5 py-3 text-sm font-semibold transition hover:bg-muted active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-  icon:
-    "inline-grid h-10 w-10 place-items-center rounded-xl border bg-card text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+  glow: "btn-glow inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition-transform active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+  ghost: "glass inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition hover:bg-foreground/[0.06] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+  icon: "glass inline-grid h-10 w-10 place-items-center rounded-full text-muted-foreground transition hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
 };
 
-export function pad2(n: number) {
-  return String(n).padStart(2, "0");
+/**
+ * One lightweight page-level script: reveals `.reveal` elements on scroll and
+ * feeds the mouse position to `.spot` cards. No animation library needed.
+ */
+export function usePageEffects() {
+  useEffect(() => {
+    const els = Array.from(document.querySelectorAll<HTMLElement>(".reveal:not(.in)"));
+    const io = new IntersectionObserver(
+      (entries) => entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }),
+      { rootMargin: "0px 0px -8% 0px" },
+    );
+    els.forEach((el) => io.observe(el));
+
+    const onMove = (e: PointerEvent) => {
+      const card = (e.target as Element | null)?.closest?.(".spot") as HTMLElement | null;
+      if (!card) return;
+      const r = card.getBoundingClientRect();
+      card.style.setProperty("--x", `${e.clientX - r.left}px`);
+      card.style.setProperty("--y", `${e.clientY - r.top}px`);
+    };
+    document.addEventListener("pointermove", onMove, { passive: true });
+    return () => { io.disconnect(); document.removeEventListener("pointermove", onMove); };
+  });
 }

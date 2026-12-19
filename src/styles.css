@@ -241,6 +241,10 @@
     radial-gradient(40% 35% at 65% 0%, color-mix(in oklch, var(--g3) calc(var(--aurora-strength) * 0.22), transparent), transparent 75%);
 }
 
+/* Profile picture: a little smaller on phones, and never wider than the screen */
+.avatar { width: min(calc(var(--avatar) * 0.87), 72vw); }
+@media (min-width: 640px) { .avatar { width: var(--avatar); } }
+
 /* Space between sections (Admin → Layout & spacing); a third smaller on phones */
 .sec { padding-top: calc(var(--pt, 96px) * 0.67); }
 .sec, .sec-below { padding-bottom: calc(var(--pb, 96px) * 0.67); }

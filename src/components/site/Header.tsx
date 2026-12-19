@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type CSSProperties } from "react";
 import { Menu, Moon, Sun, X } from "lucide-react";
 import { useTheme } from "@/lib/theme";
-import { settingsQuery, navQuery, type NavbarConfig } from "@/lib/site-data";
+import { settingsQuery, navQuery, siteLogo, type NavbarConfig } from "@/lib/site-data";
 import { btn } from "./primitives";
 
 const BP: Record<string, { desktop: string; mobile: string }> = {
@@ -16,13 +16,10 @@ const BP: Record<string, { desktop: string; mobile: string }> = {
 
 export function Logo() {
   const { data: s } = useQuery(settingsQuery);
-  const text = s?.logo_text ?? "MisterShah";
-  const legacy = s?.brand_name?.match(/^<\s*(.+?)\s*\/>$/);
-  const name = text === "MisterShah" && legacy ? legacy[1] : text;
+  const { name, brackets } = siteLogo(s);
   if (s?.logo_url) {
     return <img src={s.logo_url} alt={name} width={s.logo_width_px ?? 40} style={{ width: s.logo_width_px ?? 40, height: "auto", maxHeight: 36 }} className="object-contain" />;
   }
-  const brackets = s?.logo_show_brackets ?? true;
   return (
     <span className="text-[15px] font-bold tracking-tight">
       {brackets && <span className="text-gradient">&lt;</span>}

@@ -129,21 +129,22 @@ function SlideCard({ s, onDone, order }: { s: HeroSlide; onDone: () => void; ord
   );
 }
 
-const DEFAULTS: Required<HeroConfig> = {
+type Options = Required<Omit<HeroConfig, "avatar">>;
+const DEFAULTS: Options = {
   slideshow: true, autoplay: true, interval_s: 7, overlay: 45, controls: true, greeting: "Hi, I'm", primary_cta: "Let's work together", secondary_cta: "Download CV",
 };
 
 function HeroOptions() {
   const qc = useQueryClient();
   const { data } = useQuery(settingsQuery);
-  const [f, setF] = useState<Required<HeroConfig> | null>(null);
+  const [f, setF] = useState<Options | null>(null);
   const [saving, setSaving] = useState(false);
   useEffect(() => { if (data && !f) setF({ ...DEFAULTS, ...data.hero_config }); }, [data, f]);
   if (!f || !data) return null;
 
   async function save() {
     setSaving(true);
-    const { error } = await db.from("site_settings").update({ hero_config: f }).eq("id", data!.id);
+    const { error } = await db.from("site_settings").update({ hero_config: { ...f, avatar: data!.hero_config?.avatar } }).eq("id", data!.id);
     setSaving(false);
     if (error) { toast.error(error.message); return; }
     toast.success("Hero saved"); qc.invalidateQueries({ queryKey: ["settings"] });

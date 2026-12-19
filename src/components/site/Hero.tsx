@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type CSSProperties } from "react";
 import { ArrowRight, Download, Github, Linkedin, Mail, MapPin, MessageCircle } from "lucide-react";
 import { settingsQuery, footerLinksQuery, skillsQuery } from "@/lib/site-data";
+import { Avatar } from "./Avatar";
 import { SkillIcon } from "./SkillIcon";
 import { HeroArrows, HeroControls, HeroPictures, useHeroSlides } from "./HeroBackdrop";
 import { Badge, Container, btn } from "./primitives";
@@ -79,20 +80,9 @@ export function Hero({ onContact }: { onContact: () => void }) {
       <HeroArrows h={slides} />
 
       <Container className="text-center">
-        {/* Avatar with spinning gradient ring */}
+        {/* Shape, size and look come from Admin → Profile picture */}
         <div className="rise mx-auto w-fit" style={d(0)}>
-          <div className="ring-spin rounded-full p-[3px]">
-            <div className="rounded-full bg-background p-1">
-              {s?.avatar_url ? (
-                <img src={s.avatar_url} alt={name} width={112} height={112} fetchPriority="high" decoding="async"
-                  className="h-24 w-24 rounded-full object-cover object-top sm:h-28 sm:w-28" />
-              ) : (
-                <div className="grid h-24 w-24 place-items-center rounded-full bg-muted text-3xl font-bold sm:h-28 sm:w-28">
-                  {name.split(/\s+/).map((p) => p[0]).join("").slice(0, 2)}
-                </div>
-              )}
-            </div>
-          </div>
+          <Avatar url={s?.avatar_url} name={name} config={cfg.avatar} eager />
         </div>
 
         <div className="rise mt-6 flex flex-wrap items-center justify-center gap-2" style={d(0.08)}>

@@ -27,6 +27,20 @@ export type NavbarConfig = {
 /** A file or link visitors can open (certificate, letter, report…). Stored as JSON on the row. */
 export type Doc = { title: string; url: string };
 
+/** The picture above the name, edited in Admin → Profile picture. */
+export type AvatarConfig = {
+  shape?: string;
+  /** Width in pixels on a computer */
+  size?: number;
+  opacity?: number;
+  background?: "page" | "none" | "gradient" | "color";
+  color?: string;
+  background_opacity?: number;
+  ring?: boolean;
+  zoom?: number;
+  shift?: number;
+};
+
 /** Hero carousel + hero text options, edited in Admin → Hero carousel. */
 export type HeroConfig = {
   slideshow?: boolean;
@@ -38,6 +52,7 @@ export type HeroConfig = {
   greeting?: string;
   primary_cta?: string;
   secondary_cta?: string;
+  avatar?: AvatarConfig;
 };
 
 export type AwardsLayout = { style: "carousel" | "grid"; rows: 1 | 2 | 3; columns: 2 | 3 | 4; split: boolean };
@@ -244,4 +259,21 @@ export function cleanDocs(docs: unknown): Doc[] {
   if (!Array.isArray(docs)) return [];
   return docs.filter((d): d is Doc => !!d && typeof d.url === "string" && /^https?:\/\//i.test(d.url))
     .map((d) => ({ title: String(d.title || "Document"), url: d.url }));
+}
+
+/** Reads a brand name typed in any style: "Name", "<Name/>", "<Name />", "< Name >"… */
+export function parseBrand(typed: string | null | undefined): { name: string; brackets: boolean } {
+  const t = (typed ?? "").trim();
+  const name = t.replace(/^<\s*/, "").replace(/\s*\/?\s*>$/, "").trim();
+  return { name, brackets: t.startsWith("<") && t.endsWith(">") };
+}
+
+/** The text logo: Logo text if it was customised, otherwise the Brand name exactly as typed. */
+export function siteLogo(s: Pick<SiteSettings, "brand_name" | "logo_text" | "logo_show_brackets" | "full_name"> | null | undefined) {
+  const show = s?.logo_show_brackets ?? true;
+  const logo = parseBrand(s?.logo_text);
+  if (logo.name && logo.name !== "MisterShah") return { name: logo.name, brackets: show };
+  const brand = parseBrand(s?.brand_name);
+  if (brand.name) return { name: brand.name, brackets: show && brand.brackets };
+  return { name: s?.full_name || "MisterShah", brackets: show };
 }

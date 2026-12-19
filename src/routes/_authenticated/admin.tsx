@@ -25,15 +25,16 @@ import {
   Save, Upload, Plus, Trash2, LogOut, ExternalLink, Loader2, Pencil,
   User, ListChecks, Layers, FolderKanban, Briefcase, Inbox, Sparkles, Settings as SettingsIcon, Globe,
   LayoutList, ArrowUp, ArrowDown, Building2, Mail, KeyRound, Lock, Eye, EyeOff, ShieldAlert,
-  Image as ImageIcon, Palette, PanelTop, ShieldCheck, RotateCcw, X, LayoutDashboard, GalleryHorizontalEnd, Trophy, FolderOpen, BookOpenText, LayoutTemplate,
+  Image as ImageIcon, Palette, PanelTop, ShieldCheck, RotateCcw, X, LayoutDashboard, GalleryHorizontalEnd, Trophy, FolderOpen, BookOpenText, LayoutTemplate, CircleUserRound,
 } from "lucide-react";
 import { IconPickerButton, type IconChoice } from "@/components/admin/IconPicker";
-import { cleanDocs, type Doc, type ThemeTokens, type NavbarConfig } from "@/lib/site-data";
+import { cleanDocs, parseBrand, siteLogo, type Doc, type ThemeTokens, type NavbarConfig } from "@/lib/site-data";
 import { DocumentsEditor, F, InlineInput, MediaPicker, OrderButtons, UpgradeNotice, removeRow, useUploading } from "@/components/admin/shared";
 import { OverviewTab } from "@/components/admin/OverviewTab";
 import { HeroTab } from "@/components/admin/HeroTab";
 import { AwardsTab } from "@/components/admin/AwardsTab";
 import { ResearchTab } from "@/components/admin/ResearchTab";
+import { AvatarTab } from "@/components/admin/AvatarTab";
 import { LayoutTab } from "@/components/admin/LayoutTab";
 import { AdminsTab } from "@/components/admin/AdminsTab";
 import { FilesTab } from "@/components/admin/FilesTab";
@@ -43,10 +44,11 @@ export const Route = createFileRoute("/_authenticated/admin")({
   component: AdminPage,
 });
 
-type Section = "overview" | "hero" | "awards" | "research" | "layout" | "files" | "settings" | "branding" | "theme" | "navbar" | "seo" | "menu" | "sections" | "highlights" | "skills" | "experience" | "projects" | "services" | "footer" | "messages" | "email" | "env" | "admins";
+type Section = "overview" | "hero" | "awards" | "research" | "layout" | "avatar" | "files" | "settings" | "branding" | "theme" | "navbar" | "seo" | "menu" | "sections" | "highlights" | "skills" | "experience" | "projects" | "services" | "footer" | "messages" | "email" | "env" | "admins";
 const sections: { id: Section; label: string; icon: typeof User; group: string }[] = [
   { id: "overview",   label: "Overview",         icon: LayoutDashboard, group: "Dashboard" },
   { id: "hero",       label: "Hero carousel",    icon: GalleryHorizontalEnd, group: "Content" },
+  { id: "avatar",     label: "Profile picture",  icon: CircleUserRound, group: "Content" },
   { id: "settings",   label: "Profile & Site",   icon: User, group: "Content" },
   { id: "branding",   label: "Logo & Branding",  icon: ImageIcon, group: "Appearance" },
   { id: "theme",      label: "Theme colors",     icon: Palette, group: "Appearance" },
@@ -98,6 +100,7 @@ function AdminPage() {
               {active === "overview"   && <OverviewTab goTo={(t) => setActive(t as Section)} />}
               {active === "hero"       && <HeroTab />}
               {active === "research"   && <ResearchTab />}
+              {active === "avatar"     && <AvatarTab />}
               {active === "layout"     && <LayoutTab />}
               {active === "awards"     && <AwardsTab />}
               {active === "files"      && <FilesTab />}
@@ -197,7 +200,7 @@ function SettingsTab() {
   return (
     <Card className="p-6 space-y-6">
       <div className="grid md:grid-cols-2 gap-4">
-        <F label="Brand name"><Input value={form.brand_name} onChange={e=>setForm({...form, brand_name:e.target.value})} /></F>
+        <F label="Brand name (your text logo; type it with or without < />)"><Input value={form.brand_name} onChange={e=>setForm({...form, brand_name:e.target.value})} /></F>
         <F label="Full name"><Input value={form.full_name} onChange={e=>setForm({...form, full_name:e.target.value})} /></F>
       </div>
       <F label="Rotating titles (comma-separated — animate through these in the hero)">
@@ -259,7 +262,10 @@ function SettingsTab() {
           // Leave the fields other tabs own (theme, navbar, SEO, logo, hero) untouched
           const { id: _id, theme_light: _l, theme_dark: _d, navbar: _n, hero_config: _h, layout: _y, seo_title: _s1, seo_description: _s2, seo_og_image: _s3,
             favicon_url: _f, logo_url: _g1, logo_text: _g2, logo_width_px: _g3, logo_show_brackets: _g4, ...mine } = form;
-          save.mutate({ ...mine, titles: titles.split(",").map(s=>s.trim()).filter(Boolean) });
+          // Brand name and text logo are the same thing to visitors, so keep them in step
+          const b = parseBrand(form.brand_name);
+          const logo = b.name && form.brand_name !== data!.brand_name ? { logo_text: b.name, logo_show_brackets: b.brackets } : {};
+          save.mutate({ ...mine, ...logo, titles: titles.split(",").map(s=>s.trim()).filter(Boolean) });
         }}
         disabled={save.isPending} className="gradient-bg text-primary-foreground border-0 gap-2">
         {save.isPending ? <Loader2 className="animate-spin h-4 w-4" /> : <Save className="h-4 w-4" />} Save changes
@@ -1834,7 +1840,8 @@ function BrandingTab() {
   const qc = useQueryClient();
   const { data } = useQuery(settingsQuery);
   const [form, setForm] = useState<SiteSettings | null>(null);
-  useEffect(() => { if (data && !form) setForm(data); }, [data, form]);
+  // Start from what visitors see now
+  useEffect(() => { if (data && !form) { const l = siteLogo(data); setForm({ ...data, logo_text: l.name, logo_show_brackets: l.brackets }); } }, [data, form]);
   const save = useMutation({
     mutationFn: async (payload: Partial<SiteSettings>) => {
       const { error } = await supabase.from("site_settings").update(payload as never).eq("id", data!.id);
@@ -1877,12 +1884,13 @@ function BrandingTab() {
           <div className="text-xs text-muted-foreground mb-2">Preview:</div>
           <div className="font-bold bg-gradient-to-r from-blue-600 to-purple-600 dark:from-cyan-400 dark:to-purple-400 bg-clip-text text-transparent"
             style={{ fontSize: `${Math.max(14, Math.round(form.logo_width_px * 0.55))}px` }}>
-            {form.logo_show_brackets ? `<${form.logo_text} />` : form.logo_text}
+            {form.logo_show_brackets ? `<${parseBrand(form.logo_text).name} />` : parseBrand(form.logo_text).name}
           </div>
         </div>
         <Button onClick={() => save.mutate({
-          logo_text: form.logo_text, logo_width_px: form.logo_width_px, logo_show_brackets: form.logo_show_brackets,
-        })} disabled={save.isPending} className="gradient-bg text-primary-foreground border-0 gap-2">
+          logo_text: parseBrand(form.logo_text).name, logo_width_px: form.logo_width_px, logo_show_brackets: form.logo_show_brackets,
+          brand_name: form.logo_show_brackets ? `<${parseBrand(form.logo_text).name} />` : parseBrand(form.logo_text).name,
+        })} disabled={save.isPending || !parseBrand(form.logo_text).name} className="gradient-bg text-primary-foreground border-0 gap-2">
           {save.isPending ? <Loader2 className="animate-spin h-4 w-4" /> : <Save className="h-4 w-4" />} Save
         </Button>
       </Card>

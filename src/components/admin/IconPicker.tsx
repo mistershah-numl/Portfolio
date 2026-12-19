@@ -16,10 +16,9 @@ export function IconPreview({ library, name, className = "w-4 h-4" }: { library:
     let alive = true;
     if (!name) { setCmp(null); return; }
     if (library === "lucide") {
-      import("lucide-react").then((m) => {
+      import("./lucide-all").then((m) => {
         if (!alive) return;
-        const map = m as unknown as { icons?: IconMap };
-        const C = map.icons?.[name] ?? (m as unknown as IconMap)[name];
+        const C = (m.icons as unknown as IconMap)[name];
         setCmp(() => C ?? null);
       });
     } else {
@@ -70,8 +69,8 @@ function IconPickerDialog({ open, onClose, onPick }: { open: boolean; onClose: (
   useEffect(() => {
     if (!open) return;
     if (lib === "lucide" && !lucideNames) {
-      import("lucide-react").then((m) => {
-        const map = ((m as unknown as { icons?: IconMap }).icons ?? {}) as IconMap;
+      import("./lucide-all").then((m) => {
+        const map = m.icons as unknown as IconMap;
         setLucideMap(map);
         setLucideNames(Object.keys(map).sort());
       });

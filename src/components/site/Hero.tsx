@@ -1,167 +1,136 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowDown, ArrowUpRight, Github, Linkedin } from "lucide-react";
-import { settingsQuery, skillsQuery } from "@/lib/site-data";
-import { Container, EASE } from "./primitives";
+import type { CSSProperties } from "react";
+import { ArrowRight, Download, Github, Linkedin, Mail, MapPin, MessageCircle } from "lucide-react";
+import { settingsQuery, footerLinksQuery } from "@/lib/site-data";
+import { Card, Container, btn } from "./primitives";
 
-function MaskLine({ children, delay }: { children: React.ReactNode; delay: number }) {
-  return (
-    <span className="block overflow-hidden pb-[0.08em]">
-      <span className="anim-mask" style={{ "--d": `${delay}s` } as React.CSSProperties}>{children}</span>
-    </span>
-  );
+const d = (s: number) => ({ "--d": `${s}s` }) as CSSProperties;
+
+function socialIcon(icon: string) {
+  const k = icon.toLowerCase();
+  if (k === "github") return Github;
+  if (k === "linkedin") return Linkedin;
+  if (k === "whatsapp") return MessageCircle;
+  return Mail;
 }
 
-function RotatingTitle({ titles }: { titles: string[] }) {
-  const [i, setI] = useState(0);
-  const reduce = useReducedMotion();
-  useEffect(() => {
-    if (titles.length < 2 || reduce) return;
-    const id = setInterval(() => setI((p) => (p + 1) % titles.length), 2800);
-    return () => clearInterval(id);
-  }, [titles.length, reduce]);
-  return (
-    <span className="relative inline-grid overflow-hidden align-bottom">
-      <AnimatePresence mode="popLayout" initial={false}>
-        <motion.span
-          key={i}
-          className="col-start-1 row-start-1 whitespace-nowrap text-foreground"
-          initial={{ y: "100%", opacity: 0 }}
-          animate={{ y: "0%", opacity: 1 }}
-          exit={{ y: "-100%", opacity: 0 }}
-          transition={{ duration: 0.7, ease: EASE }}
-        >
-          {titles[i]}
-        </motion.span>
-      </AnimatePresence>
-    </span>
-  );
-}
-
-function SkillMarquee() {
-  const { data } = useQuery(skillsQuery);
-  const names = (data?.skills ?? []).map((s) => s.name);
-  if (names.length < 4) return null;
-  const row = (hidden: boolean) => (
-    <ul className="flex shrink-0 items-center" aria-hidden={hidden || undefined}>
-      {names.map((n, i) => (
-        <li key={`${n}-${i}`} className="flex items-center whitespace-nowrap px-6 text-[clamp(1.25rem,2.4vw,1.9rem)] font-medium tracking-[-0.02em] text-muted-foreground">
-          {n}
-          <span className="ml-12 text-[0.6em] text-brand-text" aria-hidden>✦</span>
-        </li>
-      ))}
-    </ul>
-  );
-  return (
-    <div className="group relative mt-20 overflow-hidden border-y border-line py-6 sm:mt-28 [mask-image:linear-gradient(90deg,transparent,#000_10%,#000_90%,transparent)]">
-      <div className="flex w-max animate-marquee group-hover:[animation-play-state:paused]">
-        {row(false)}
-        {row(true)}
-      </div>
-    </div>
-  );
+export function socialHref(icon: string, url: string) {
+  const k = icon.toLowerCase(), raw = url.trim();
+  if (k === "whatsapp") { const digits = raw.replace(/\D/g, ""); return digits ? `https://wa.me/${digits}` : raw; }
+  if (k === "mail" || k === "email") return raw.includes(":") ? raw : `mailto:${raw}`;
+  if (k === "phone") return raw.includes(":") ? raw : `tel:${raw.replace(/\s/g, "")}`;
+  return /^(https?:|mailto:|tel:)/i.test(raw) ? raw : `https://${raw}`;
 }
 
 export function Hero({ onContact }: { onContact: () => void }) {
   const { data: s } = useQuery(settingsQuery);
+  const { data: links = [] } = useQuery(footerLinksQuery);
 
-  const fullName = (s?.full_name ?? "Muhammad Shah").trim();
-  const parts = fullName.split(/\s+/);
-  const first = parts.length > 1 ? parts.slice(0, -1).join(" ") : fullName;
-  const last = parts.length > 1 ? parts[parts.length - 1] : "";
+  const name = (s?.full_name ?? "Muhammad Shah").trim();
   const titles = s?.titles?.length ? s.titles : ["Full-Stack Developer"];
+  const supportMatch = (s?.support ?? "24/7 Support").trim().match(/^(\S+)\s+(.+)$/);
+
+  const stats = [
+    { value: `${s?.years_experience ?? 3}+`, label: "Years experience" },
+    { value: `${s?.projects_count ?? 10}+`, label: "Projects completed" },
+    { value: `${s?.clients_count ?? 5}+`, label: "Happy clients" },
+    { value: supportMatch ? supportMatch[1] : "24/7", label: supportMatch ? supportMatch[2] : "Support" },
+  ];
 
   return (
-    <section id="top" className="relative overflow-hidden pt-32 sm:pt-40 lg:pt-44">
-      <div className="bg-grid pointer-events-none absolute inset-0 -z-10 opacity-70" aria-hidden />
-
+    <section id="top" className="pb-8 pt-6 sm:pt-10">
       <Container>
-        <div className="anim-rise flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[11px] uppercase tracking-[0.16em] text-muted-foreground" style={{ "--d": "0.05s" } as React.CSSProperties}>
-          <span className="inline-flex items-center gap-2 rounded-full border border-line px-3 py-1.5 text-foreground">
-            <span className="h-1.5 w-1.5 rounded-full bg-brand animate-pulse-dot" />
-            {s?.availability || "Available for work"}
-          </span>
-          {s?.location && <span>Based in {s.location}</span>}
-        </div>
-
-        <div className="mt-10 grid grid-cols-1 items-end gap-12 lg:mt-14 lg:grid-cols-12 lg:gap-10">
-          <div className="lg:col-span-8">
-            <h1 className="text-[clamp(3.4rem,10.5vw,9.5rem)] font-medium leading-[0.88] tracking-[-0.055em]">
-              <MaskLine delay={0.1}>{first}</MaskLine>
-              {last && (
-                <MaskLine delay={0.22}>
-                  <span className="font-serif font-normal italic tracking-[-0.02em]">{last}</span>
-                  <span className="text-brand-text">.</span>
-                </MaskLine>
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-6 lg:grid-cols-12">
+          {/* Intro */}
+          <Card className="rise col-span-2 flex flex-col justify-between gap-10 p-6 sm:p-10 md:col-span-4 lg:col-span-8 lg:row-span-2 lg:p-12" style={d(0)}>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-2 rounded-full bg-success/10 px-3 py-1 text-xs font-semibold text-success">
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-60" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-success" />
+                </span>
+                {s?.availability || "Available for work"}
+              </span>
+              {s?.location && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
+                  <MapPin className="h-3.5 w-3.5" /> {s.location}
+                </span>
               )}
-            </h1>
+            </div>
 
-            <p className="anim-rise mt-8 text-[clamp(1.25rem,2.2vw,1.75rem)] leading-tight tracking-[-0.02em] text-muted-foreground" style={{ "--d": "0.45s" } as React.CSSProperties}>
-              <RotatingTitle titles={titles} />
-            </p>
-
-            <p className="anim-rise mt-6 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg" style={{ "--d": "0.55s" } as React.CSSProperties}>
-              {s?.hero_bio ?? "Crafting secure, scalable, and innovative digital solutions."}
-            </p>
-
-            <div className="anim-rise mt-10 flex flex-wrap items-center gap-3" style={{ "--d": "0.65s" } as React.CSSProperties}>
-              <button
-                onClick={onContact}
-                className="group inline-flex h-12 items-center gap-2 rounded-full bg-brand pl-6 pr-5 text-[15px] font-medium text-brand-ink transition-transform active:scale-[0.97]"
-              >
-                Start a project
-                <ArrowUpRight className="h-[18px] w-[18px] transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-              </button>
-              <a href="#projects" className="group inline-flex h-12 items-center gap-2 rounded-full border border-line px-6 text-[15px] transition-colors hover:border-foreground/30">
-                See my work
-                <ArrowDown className="h-4 w-4 transition-transform duration-300 group-hover:translate-y-0.5" />
-              </a>
-              <div className="ml-1 flex items-center gap-1">
-                {s?.github_url && (
-                  <a href={s.github_url} target="_blank" rel="noreferrer" aria-label="GitHub" className="grid h-12 w-12 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground">
-                    <Github className="h-5 w-5" />
-                  </a>
-                )}
-                {s?.linkedin_url && (
-                  <a href={s.linkedin_url} target="_blank" rel="noreferrer" aria-label="LinkedIn" className="grid h-12 w-12 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground">
-                    <Linkedin className="h-5 w-5" />
-                  </a>
-                )}
+            <div>
+              <p className="text-base font-semibold text-primary sm:text-lg">Hi, I'm</p>
+              <h1 className="mt-1 text-[2.6rem] font-extrabold leading-[1.02] tracking-tight sm:text-6xl lg:text-7xl">{name}</h1>
+              <div className="mt-5 flex flex-wrap gap-2">
+                {titles.map((t) => (
+                  <span key={t} className="rounded-lg border bg-background px-3 py-1.5 text-sm font-medium">{t}</span>
+                ))}
               </div>
+              <p className="mt-6 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+                {s?.hero_bio ?? "Crafting secure, scalable, and innovative digital solutions."}
+              </p>
             </div>
-          </div>
 
-          <figure
-            style={{ "--d": "0.3s" } as React.CSSProperties}
-            className="anim-settle mx-auto w-full max-w-[360px] lg:col-span-4 lg:mx-0 lg:ml-auto"
-          >
-            <div className="group relative aspect-[4/5] overflow-hidden rounded-2xl border border-line bg-surface">
-              {s?.avatar_url ? (
-                <img
-                  src={s.avatar_url} alt={fullName} loading="eager" fetchPriority="high"
-                  className="h-full w-full object-cover grayscale-[40%] transition-[filter,transform] duration-700 ease-out group-hover:scale-[1.03] group-hover:grayscale-0"
-                />
+            <div className="flex flex-wrap items-center gap-3">
+              <button onClick={onContact} className={btn.primary}>
+                Let's work together <ArrowRight className="h-4 w-4" />
+              </button>
+              {s?.resume_url ? (
+                <a href={s.resume_url} target="_blank" rel="noreferrer" className={btn.secondary}>
+                  <Download className="h-4 w-4" /> Download CV
+                </a>
               ) : (
-                <div className="grid h-full w-full place-items-center font-serif text-8xl italic text-muted-foreground">
-                  {parts.map((p) => p[0]).join("").slice(0, 2)}
-                </div>
+                <a href="#projects" className={btn.secondary}>View projects</a>
               )}
-              {/* corner ticks */}
-              <span className="pointer-events-none absolute left-3 top-3 h-3 w-3 border-l border-t border-white/70" />
-              <span className="pointer-events-none absolute right-3 top-3 h-3 w-3 border-r border-t border-white/70" />
-              <span className="pointer-events-none absolute bottom-3 left-3 h-3 w-3 border-b border-l border-white/70" />
-              <span className="pointer-events-none absolute bottom-3 right-3 h-3 w-3 border-b border-r border-white/70" />
             </div>
-            <figcaption className="mt-3 flex justify-between font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
-              <span>Fig. 01 — {fullName}</span>
-              <span>{new Date().getFullYear()}</span>
-            </figcaption>
-          </figure>
+          </Card>
+
+          {/* Photo */}
+          <Card className="rise relative col-span-2 aspect-[4/5] overflow-hidden p-0 sm:aspect-[16/11] md:col-span-2 md:aspect-auto lg:col-span-4 lg:row-span-2" style={d(0.08)}>
+            {s?.avatar_url ? (
+              <img
+                src={s.avatar_url} alt={name} width={480} height={600} fetchPriority="high" decoding="async"
+                className="absolute inset-0 h-full w-full object-cover object-top"
+              />
+            ) : (
+              <div className="absolute inset-0 grid place-items-center bg-primary/10 text-7xl font-extrabold text-primary">
+                {name.split(/\s+/).map((p) => p[0]).join("").slice(0, 2)}
+              </div>
+            )}
+            <div className="absolute inset-x-3 bottom-3 rounded-2xl border border-white/15 bg-black/45 p-3 text-white backdrop-blur-md sm:inset-x-4 sm:bottom-4 sm:p-4">
+              <p className="text-sm font-bold">{name}</p>
+              <p className="text-xs text-white/80">{titles[0]}</p>
+            </div>
+          </Card>
+
+          {/* Stats */}
+          {stats.map((st, i) => (
+            <Card key={st.label} className="rise col-span-1 p-5 sm:p-6 md:col-span-3 lg:col-span-3" style={d(0.14 + i * 0.05)}>
+              <p className="text-3xl font-extrabold tracking-tight text-primary sm:text-4xl">{st.value}</p>
+              <p className="mt-1 text-sm font-medium text-muted-foreground">{st.label}</p>
+            </Card>
+          ))}
+
+          {/* Social links */}
+          {links.length > 0 && (
+            <Card className="rise col-span-2 flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6 md:col-span-6 lg:col-span-12" style={d(0.35)}>
+              <p className="text-sm font-semibold">Let's connect</p>
+              <div className="flex flex-wrap gap-2">
+                {links.map((l) => {
+                  const Icon = socialIcon(l.icon);
+                  const external = !["mail", "email", "phone"].includes(l.icon.toLowerCase());
+                  return (
+                    <a key={l.id} href={socialHref(l.icon, l.url)} target={external ? "_blank" : undefined} rel="noreferrer"
+                      className="inline-flex items-center gap-2 rounded-xl border bg-background px-4 py-2.5 text-sm font-medium transition hover:border-primary/40 hover:text-primary">
+                      <Icon className="h-4 w-4" /> {l.label}
+                    </a>
+                  );
+                })}
+              </div>
+            </Card>
+          )}
         </div>
       </Container>
-
-      <SkillMarquee />
     </section>
   );
 }

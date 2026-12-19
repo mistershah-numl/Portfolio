@@ -53,7 +53,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "author", content: "Muhammad Shah" },
       { name: "robots", content: "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" },
       { name: "googlebot", content: "index, follow" },
-      { name: "theme-color", content: "#0c0c0b" },
+      { name: "theme-color", content: "#2f5bea" },
       { name: "color-scheme", content: "dark light" },
       { name: "format-detection", content: "telephone=no" },
       { property: "og:site_name", content: SITE_NAME },
@@ -77,7 +77,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "manifest", href: "/site.webmanifest" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" },
+      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" },
     ],
     scripts: [
       { children: `(function(){try{var t=localStorage.getItem('theme')||'system';var s=window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';var r=t==='system'?s:t;document.documentElement.classList.add(r);}catch(e){document.documentElement.classList.add('dark');}})();` }

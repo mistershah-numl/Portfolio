@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
+
 import { useQuery } from "@tanstack/react-query";
-import { MotionConfig } from "framer-motion";
 import { Header } from "@/components/site/Header";
 import { Hero } from "@/components/site/Hero";
 import { About } from "@/components/site/About";
@@ -10,13 +10,15 @@ import { Projects } from "@/components/site/Projects";
 import { Services } from "@/components/site/Services";
 import { Experience } from "@/components/site/Experience";
 import { Footer } from "@/components/site/Footer";
-import { ContactDialog } from "@/components/site/ContactDialog";
 import { ContactCTA } from "@/components/site/ContactCTA";
 import {
   pageSectionsQuery, settingsQuery, navQuery, skillsQuery, servicesQuery, projectsQuery,
   aboutHighlightsQuery, footerLinksQuery, experiencesQuery,
 } from "@/lib/site-data";
 import { SITE_URL, buildHomeJsonLd, homeMeta, jsonLd } from "@/lib/seo";
+
+// The contact form (with its dropdowns) is only downloaded the first time someone opens it.
+const ContactDialog = lazy(() => import("@/components/site/ContactDialog").then((m) => ({ default: m.ContactDialog })));
 
 export const Route = createFileRoute("/")({
   // Prefetch all section data on the server so the page HTML that search
@@ -66,7 +68,8 @@ export const Route = createFileRoute("/")({
 function Index() {
   const [open, setOpen] = useState(false);
   const [subject, setSubject] = useState<string | undefined>();
-  const openWith = (s?: string) => { setSubject(s); setOpen(true); };
+  const [loaded, setLoaded] = useState(false);
+  const openWith = (s?: string) => { setSubject(s); setLoaded(true); setOpen(true); };
   const { data: sections = [] } = useQuery(pageSectionsQuery);
 
   const enabled = new Map(sections.map(s => [s.key, s]));
@@ -81,32 +84,31 @@ function Index() {
     .filter(isOn)
     .sort((a, b) => (enabled.get(a)?.sort_order ?? defaultOrder[a]) - (enabled.get(b)?.sort_order ?? defaultOrder[b]));
 
-  // Section numbers follow the on-page order (hero is unnumbered)
-  const numberOf = (key: string) => ordered.filter((k) => k !== "hero").indexOf(key) + 1;
   const render = (key: string) => {
-    const n = numberOf(key);
     switch (key) {
       case "hero":       return <Hero key="hero" onContact={() => openWith()} />;
-      case "about":      return <About key="about" n={n} />;
-      case "skills":     return <Skills key="skills" n={n} />;
-      case "experience": return <Experience key="experience" n={n} />;
-      case "projects":   return <Projects key="projects" n={n} />;
-      case "services":   return <Services key="services" n={n} onQuote={openWith} />;
+      case "about":      return <About key="about" />;
+      case "skills":     return <Skills key="skills" />;
+      case "experience": return <Experience key="experience" />;
+      case "projects":   return <Projects key="projects" />;
+      case "services":   return <Services key="services" onQuote={openWith} />;
       default: return null;
     }
   };
 
   return (
-    <MotionConfig reducedMotion="user">
-    <div className="grain min-h-screen bg-background text-foreground">
+    <div className="min-h-screen bg-background text-foreground">
       <Header onContact={() => openWith()} />
       <main>
         {ordered.map(render)}
         <ContactCTA onContact={() => openWith()} />
       </main>
       <Footer />
-      <ContactDialog open={open} onOpenChange={setOpen} initialSubject={subject} />
+      {loaded && (
+        <Suspense fallback={null}>
+          <ContactDialog open={open} onOpenChange={setOpen} initialSubject={subject} />
+        </Suspense>
+      )}
     </div>
-    </MotionConfig>
   );
 }

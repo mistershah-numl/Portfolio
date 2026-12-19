@@ -9,12 +9,14 @@ import { Skills } from "@/components/site/Skills";
 import { Projects } from "@/components/site/Projects";
 import { Services } from "@/components/site/Services";
 import { Experience } from "@/components/site/Experience";
+import { Research } from "@/components/site/Research";
+import { Awards } from "@/components/site/Awards";
 import { Footer } from "@/components/site/Footer";
 import { ContactCTA } from "@/components/site/ContactCTA";
 import { usePageEffects } from "@/components/site/primitives";
 import {
   pageSectionsQuery, settingsQuery, navQuery, skillsQuery, servicesQuery, projectsQuery,
-  aboutHighlightsQuery, footerLinksQuery, experiencesQuery,
+  aboutHighlightsQuery, footerLinksQuery, experiencesQuery, awardsQuery, heroSlidesQuery, publicationsQuery,
 } from "@/lib/site-data";
 import { SITE_URL, buildHomeJsonLd, homeMeta, jsonLd } from "@/lib/seo";
 
@@ -26,12 +28,15 @@ export const Route = createFileRoute("/")({
   // engines receive already contains the full portfolio content.
   loader: async ({ context: { queryClient } }) => {
     const settle = <T,>(p: Promise<T>) => p.then((v) => v, () => undefined);
-    const [settings, skills, projects, experiences, footerLinks] = await Promise.all([
+    const [settings, skills, projects, experiences, footerLinks, awards, publications] = await Promise.all([
       settle(queryClient.ensureQueryData(settingsQuery)),
       settle(queryClient.ensureQueryData(skillsQuery)),
       settle(queryClient.ensureQueryData(projectsQuery)),
       settle(queryClient.ensureQueryData(experiencesQuery)),
       settle(queryClient.ensureQueryData(footerLinksQuery)),
+      settle(queryClient.ensureQueryData(awardsQuery)),
+      settle(queryClient.ensureQueryData(publicationsQuery)),
+      settle(queryClient.ensureQueryData(heroSlidesQuery)),
       settle(queryClient.ensureQueryData(pageSectionsQuery)),
       settle(queryClient.ensureQueryData(navQuery)),
       settle(queryClient.ensureQueryData(servicesQuery)),
@@ -42,11 +47,13 @@ export const Route = createFileRoute("/")({
       projects: projects ?? [],
       experiences: experiences ?? [],
       footerLinks: footerLinks ?? [],
+      awards: awards ?? [],
+      publications: publications ?? [],
       skillNames: (skills?.skills ?? []).map((s) => s.name),
     };
   },
   head: ({ loaderData }) => {
-    const data = loaderData ?? { settings: null, projects: [], experiences: [], footerLinks: [], skillNames: [] };
+    const data = loaderData ?? { settings: null, projects: [], experiences: [], footerLinks: [], skillNames: [], awards: [], publications: [] };
     const { title, description, image } = homeMeta(data.settings);
     return {
       meta: [
@@ -81,8 +88,8 @@ function Index() {
     return s ? s.enabled : true;
   };
   // Order sections; unknown keys fall back to a stable default order
-  const defaultOrder: Record<string, number> = { hero: 10, about: 20, skills: 30, experience: 40, projects: 50, services: 60 };
-  const ordered = ["hero","about","skills","experience","projects","services"]
+  const defaultOrder: Record<string, number> = { hero: 10, about: 20, skills: 30, experience: 40, projects: 50, services: 60, research: 33, awards: 35, contact: 70 };
+  const ordered = ["hero","about","experience","research","awards","skills","projects","services","contact"]
     .filter(isOn)
     .sort((a, b) => (enabled.get(a)?.sort_order ?? defaultOrder[a]) - (enabled.get(b)?.sort_order ?? defaultOrder[b]));
 
@@ -94,16 +101,19 @@ function Index() {
       case "experience": return <Experience key="experience" />;
       case "projects":   return <Projects key="projects" />;
       case "services":   return <Services key="services" onQuote={openWith} />;
+      case "research":   return <Research key="research" />;
+      case "awards":     return <Awards key="awards" />;
+      case "contact":    return <ContactCTA key="contact" onContact={() => openWith()} />;
       default: return null;
     }
   };
 
   return (
-    <div className="relative min-h-screen overflow-x-clip bg-background text-foreground">
+    <div className="relative min-h-screen isolate overflow-x-clip bg-background text-foreground">
+      <div className="ambient" aria-hidden />
       <Header onContact={() => openWith()} />
       <main>
         {ordered.map(render)}
-        <ContactCTA onContact={() => openWith()} />
       </main>
       <Footer />
       {loaded && (

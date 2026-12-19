@@ -5,7 +5,8 @@ export type ThemeTokens = Partial<Record<
   | "background" | "foreground" | "card" | "card-foreground" | "popover" | "popover-foreground"
   | "primary" | "primary-foreground" | "secondary" | "secondary-foreground"
   | "muted" | "muted-foreground" | "accent" | "accent-foreground"
-  | "destructive" | "destructive-foreground" | "border" | "input" | "ring",
+  | "destructive" | "destructive-foreground" | "border" | "input" | "ring"
+  | "g1" | "g2" | "g3",
   string
 >>;
 
@@ -21,6 +22,22 @@ export type NavbarConfig = {
   text_light?: string; text_dark?: string;
   hover_light?: string; hover_dark?: string;
   mobile_bg_light?: string; mobile_bg_dark?: string;
+};
+
+/** A file or link visitors can open (certificate, letter, report…). Stored as JSON on the row. */
+export type Doc = { title: string; url: string };
+
+/** Hero carousel + hero text options, edited in Admin → Hero carousel. */
+export type HeroConfig = {
+  slideshow?: boolean;
+  autoplay?: boolean;
+  interval_s?: number;
+  /** 0–90: how strongly the photos are covered so text stays readable */
+  overlay?: number;
+  controls?: boolean;
+  greeting?: string;
+  primary_cta?: string;
+  secondary_cta?: string;
 };
 
 export type SiteSettings = {
@@ -57,22 +74,40 @@ export type SiteSettings = {
   theme_light: ThemeTokens;
   theme_dark: ThemeTokens;
   navbar: NavbarConfig;
+  hero_config?: HeroConfig;
 };
 
 export type NavItem = { id: string; label: string; target: string; sort_order: number; enabled: boolean };
 export type SkillCategory = { id: string; name: string; icon: string; sort_order: number };
 export type Skill = { id: string; category_id: string; name: string; level: number; sort_order: number; icon_library: "lucide" | "simple"; icon_name: string | null };
 export type Service = { id: string; title: string; description: string; icon: string; starting_price: string | null; features: string[]; sort_order: number };
-export type Project = { id: string; title: string; description: string; long_description: string | null; url: string; github_url: string | null; thumbnail_url: string | null; tags: string[]; featured: boolean; sort_order: number };
+export type Project = { id: string; title: string; description: string; long_description: string | null; url: string; github_url: string | null; thumbnail_url: string | null; tags: string[]; featured: boolean; sort_order: number; documents?: Doc[] };
 export type AboutHighlight = { id: string; title: string; description: string; icon: string; sort_order: number };
 export type FooterLink = { id: string; label: string; url: string; icon: string; color: string; sort_order: number; enabled: boolean };
-export type PageSection = { id: string; key: string; label: string; enabled: boolean; sort_order: number };
+export type PageSection = {
+  id: string; key: string; label: string; enabled: boolean; sort_order: number;
+  eyebrow?: string | null; title?: string | null; highlight?: string | null; subtitle?: string | null;
+};
+export type Award = {
+  id: string; title: string; issuer: string; category: string; date_label: string | null;
+  description: string; image_url: string | null; url: string | null; documents: Doc[];
+  featured: boolean; enabled: boolean; sort_order: number;
+};
+export type Publication = {
+  id: string; type: string; title: string; authors: string; venue: string; date_label: string | null;
+  status: string | null; supervisor: string | null; abstract: string; keywords: string[];
+  url: string | null; documents: Doc[]; enabled: boolean; sort_order: number;
+};
+export type HeroSlide = {
+  id: string; image_url: string; light_image_url: string | null; caption: string | null;
+  focus: string; enabled: boolean; sort_order: number;
+};
 export type Experience = {
   id: string; title: string; organization: string; logo_url: string | null;
   location: string | null; employment_type: string | null;
   start_date: string | null; end_date: string | null; current: boolean;
   description: string; long_description: string | null;
-  tech_stack: string[]; url: string | null; sort_order: number;
+  tech_stack: string[]; url: string | null; sort_order: number; documents?: Doc[];
 };
 
 export const pageSectionsQuery = queryOptions({
@@ -157,4 +192,27 @@ export const footerLinksQuery = queryOptions({
 export function autoThumbnail(url: string): string {
   const clean = url.replace(/^https?:\/\//, "").replace(/\/$/, "");
   return `https://api.microlink.io/?url=${encodeURIComponent(url)}&screenshot=true&meta=false&embed=screenshot.url&screenshot.fullPage=false&viewport.width=1280&viewport.height=800&_=${encodeURIComponent(clean)}`;
+}
+
+/** True when a table hasn't been created yet (upgrade SQL not run). */
+export function isMissingTable(error: { code?: string } | null): boolean {
+  return error?.code === "PGRST205" || error?.code === "42P01";
+}
+
+/** Visible rows only. A table that doesn't exist yet counts as empty, so the site never breaks. */
+async function visibleRows<T>(table: "awards" | "publications" | "hero_slides"): Promise<T[]> {
+  const { data, error } = await supabase.from(table as any).select("*").eq("enabled", true).order("sort_order");
+  if (isMissingTable(error)) return [];
+  if (error) throw error;
+  return (data ?? []) as unknown as T[];
+}
+export const awardsQuery = queryOptions({ queryKey: ["awards"], queryFn: () => visibleRows<Award>("awards") });
+export const publicationsQuery = queryOptions({ queryKey: ["publications"], queryFn: () => visibleRows<Publication>("publications") });
+export const heroSlidesQuery = queryOptions({ queryKey: ["hero_slides"], queryFn: () => visibleRows<HeroSlide>("hero_slides") });
+
+/** Keeps only well-formed documents with a safe web link. */
+export function cleanDocs(docs: unknown): Doc[] {
+  if (!Array.isArray(docs)) return [];
+  return docs.filter((d): d is Doc => !!d && typeof d.url === "string" && /^https?:\/\//i.test(d.url))
+    .map((d) => ({ title: String(d.title || "Document"), url: d.url }));
 }

@@ -9,8 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Send, Loader2 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { servicesQuery } from "@/lib/site-data";
 
-const SERVICES = ["Full-Stack Web Development","Blockchain Development","Cybersecurity Consulting","Technical Consulting","Code Review & Auditing","Performance Optimization","Team Training","Other"];
+const EXTRA_SERVICES = ["Code Review & Auditing","Performance Optimization","Team Training","Other"];
 
 const schema = z.object({
   full_name: z.string().trim().min(1).max(100),
@@ -24,6 +26,9 @@ const schema = z.object({
 });
 
 export function ContactDialog({ open, onOpenChange, initialSubject }: { open: boolean; onOpenChange: (v: boolean) => void; initialSubject?: string }) {
+  const { data: services = [] } = useQuery(servicesQuery);
+  // Services managed in the admin panel, plus a few general options
+  const options = Array.from(new Set([...services.map(s => s.title), ...EXTRA_SERVICES]));
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [budget, setBudget] = useState<string>("");
@@ -56,7 +61,7 @@ export function ContactDialog({ open, onOpenChange, initialSubject }: { open: bo
       <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto rounded-3xl bg-card p-6 sm:p-8">
         <DialogHeader className="text-left">
           <DialogTitle className="text-2xl font-extrabold tracking-tight sm:text-3xl">Let's work together</DialogTitle>
-          <DialogDescription className="text-[15px]">Tell me about your project — I usually reply within a day.</DialogDescription>
+          <DialogDescription className="text-[15px]">Tell me about your project. I usually reply within a day.</DialogDescription>
         </DialogHeader>
         <form onSubmit={onSubmit} className="space-y-4">
           <div className="grid sm:grid-cols-2 gap-4">
@@ -68,7 +73,7 @@ export function ContactDialog({ open, onOpenChange, initialSubject }: { open: bo
           <div>
             <Label>Services Needed *</Label>
             <div className="grid sm:grid-cols-2 gap-2 mt-2">
-              {SERVICES.map(s => (
+              {options.map(s => (
                 <label key={s} className="flex items-center gap-2 text-sm cursor-pointer">
                   <Checkbox checked={selected.includes(s)} onCheckedChange={(v) => setSelected(prev => v ? [...prev, s] : prev.filter(x => x !== s))} />
                   <span>{s}</span>

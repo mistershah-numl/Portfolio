@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ArrowUpRight, Building2, Calendar, ExternalLink, MapPin } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { experiencesQuery, type Experience as Exp } from "@/lib/site-data";
+import { DocumentLinks } from "./Documents";
 import { Card, Chip, Reveal, Section, btn } from "./primitives";
 
 function period(e: Exp) {
@@ -57,8 +58,13 @@ export function Experience() {
                         {e.tech_stack.length > 5 && <Chip>+{e.tech_stack.length - 5}</Chip>}
                       </div>
                     )}
+                    <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
+                      <DocumentLinks docs={e.documents} owner={`${e.title}, ${e.organization}`} />
+                      <button type="button" className="inline-flex items-center gap-1 text-sm font-semibold text-muted-foreground transition hover:text-foreground">
+                        Read more <ArrowUpRight className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
-                  <ArrowUpRight className="hidden h-5 w-5 shrink-0 text-muted-foreground sm:block" />
                 </div>
               </Card>
             </Reveal>
@@ -87,6 +93,7 @@ export function Experience() {
               {active.description && <p className="leading-relaxed">{active.description}</p>}
               {active.long_description && <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-muted-foreground">{active.long_description}</p>}
               {active.tech_stack.length > 0 && <div className="flex flex-wrap gap-1.5">{active.tech_stack.map((t) => <Chip key={t}>{t}</Chip>)}</div>}
+              <DocumentLinks docs={active.documents} owner={`${active.title}, ${active.organization}`} />
               {active.url && <a href={active.url} target="_blank" rel="noreferrer" className={`${btn.glow} w-fit`}>Visit <ExternalLink className="h-4 w-4" /></a>}
             </>
           )}

@@ -61,7 +61,7 @@ export function Header({ onContact }: { onContact: () => void }) {
   return (
     <header className={`${nb.sticky === false ? "absolute" : "fixed"} inset-x-0 top-0 z-50 px-3 pt-3 sm:pt-4`}>
       <div
-        className={`glass mx-auto flex max-w-5xl items-center justify-between gap-2 rounded-full py-1.5 pl-4 pr-1.5 transition-shadow duration-300 sm:pl-5 ${scrolled ? "shadow-[0_10px_40px_-15px_rgba(0,0,0,0.35)]" : ""}`}
+        className={`glass menu-glass mx-auto flex max-w-5xl items-center justify-between gap-2 rounded-full py-1.5 pl-4 pr-1.5 transition-shadow duration-300 sm:pl-5 ${scrolled ? "shadow-[0_10px_40px_-15px_rgba(0,0,0,0.35)]" : ""}`}
         style={bg ? { background: bg } : undefined}
       >
         <Link to="/" aria-label="Home" onClick={() => setOpen(false)}><Logo /></Link>

@@ -3,6 +3,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { ArrowRight, Download, Github, Linkedin, Mail, MapPin, MessageCircle } from "lucide-react";
 import { settingsQuery, footerLinksQuery, skillsQuery } from "@/lib/site-data";
 import { SkillIcon } from "./SkillIcon";
+import { HeroArrows, HeroControls, HeroPictures, useHeroSlides } from "./HeroBackdrop";
 import { Badge, Container, btn } from "./primitives";
 
 const d = (s: number) => ({ "--d": `${s}s` }) as CSSProperties;
@@ -48,7 +49,7 @@ function SkillMarquee() {
     </ul>
   );
   return (
-    <div className="marquee-wrap relative mt-16 overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_12%,#000_88%,transparent)] sm:mt-20">
+    <div className="marquee-wrap relative mt-10 overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_12%,#000_88%,transparent)] sm:mt-12">
       <div className="marquee flex w-max">{row(false)}{row(true)}</div>
     </div>
   );
@@ -57,6 +58,8 @@ function SkillMarquee() {
 export function Hero({ onContact }: { onContact: () => void }) {
   const { data: s } = useQuery(settingsQuery);
   const { data: links = [] } = useQuery(footerLinksQuery);
+  const slides = useHeroSlides();
+  const cfg = s?.hero_config ?? {};
 
   const name = (s?.full_name ?? "Muhammad Shah").trim();
   const titles = s?.titles?.length ? s.titles : ["Full-Stack Developer"];
@@ -70,8 +73,10 @@ export function Hero({ onContact }: { onContact: () => void }) {
 
   return (
     <section id="top" className="relative isolate overflow-hidden pb-16 pt-28 sm:pb-20 sm:pt-36">
+      <HeroPictures h={slides} />
       <div className="aurora" aria-hidden />
       <div className="dots" aria-hidden />
+      <HeroArrows h={slides} />
 
       <Container className="text-center">
         {/* Avatar with spinning gradient ring */}
@@ -102,7 +107,7 @@ export function Hero({ onContact }: { onContact: () => void }) {
         </div>
 
         <h1 className="rise mx-auto mt-7 max-w-4xl text-[2.6rem] font-bold leading-[1.05] tracking-tight sm:text-6xl lg:text-7xl" style={d(0.16)}>
-          Hi, I'm <span className="text-gradient">{name}</span>
+          {cfg.greeting || "Hi, I'm"} <span className="text-gradient">{name}</span>
         </h1>
 
         <p className="rise mt-5 text-lg text-muted-foreground sm:text-2xl" style={d(0.24)}>
@@ -114,11 +119,11 @@ export function Hero({ onContact }: { onContact: () => void }) {
         </p>
 
         <div className="rise mt-9 flex flex-wrap items-center justify-center gap-3" style={d(0.38)}>
-          <button onClick={onContact} className={btn.glow}>Let's work together <ArrowRight className="h-4 w-4" /></button>
+          <button onClick={onContact} className={btn.glow}>{cfg.primary_cta || "Let's work together"} <ArrowRight className="h-4 w-4" /></button>
           {s?.resume_url ? (
-            <a href={s.resume_url} target="_blank" rel="noreferrer" className={btn.ghost}><Download className="h-4 w-4" /> Download CV</a>
+            <a href={s.resume_url} target="_blank" rel="noreferrer" className={btn.ghost}><Download className="h-4 w-4" /> {cfg.secondary_cta || "Download CV"}</a>
           ) : (
-            <a href="#projects" className={btn.ghost}>View my work</a>
+            <a href="#projects" className={btn.ghost}>{cfg.secondary_cta || "View my work"}</a>
           )}
         </div>
 
@@ -145,6 +150,8 @@ export function Hero({ onContact }: { onContact: () => void }) {
             </div>
           ))}
         </div>
+
+        <HeroControls h={slides} />
       </Container>
 
       <SkillMarquee />

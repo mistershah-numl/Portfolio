@@ -1,9 +1,9 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
-import { useState, useEffect, type ChangeEvent } from "react";
+import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { NOINDEX_META } from "@/lib/seo";
-import { settingsQuery, navQuery, skillsQuery, servicesQuery, projectsQuery, aboutHighlightsQuery, footerLinksQuery, pageSectionsQuery, experiencesQuery, autoThumbnail,
+import { settingsQuery, skillsQuery, servicesQuery, projectsQuery, aboutHighlightsQuery, pageSectionsQuery, experiencesQuery, autoThumbnail,
   type SiteSettings, type NavItem, type SkillCategory, type Skill, type Service, type Project, type AboutHighlight, type FooterLink, type PageSection, type Experience } from "@/lib/site-data";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -25,20 +25,28 @@ import {
   Save, Upload, Plus, Trash2, LogOut, ExternalLink, Loader2, Pencil,
   User, ListChecks, Layers, FolderKanban, Briefcase, Inbox, Sparkles, Settings as SettingsIcon, Globe,
   LayoutList, ArrowUp, ArrowDown, Building2, Mail, KeyRound, Lock, Eye, EyeOff, ShieldAlert,
-  Image as ImageIcon, Palette, PanelTop, ShieldCheck, RotateCcw, X,
+  Image as ImageIcon, Palette, PanelTop, ShieldCheck, RotateCcw, X, LayoutDashboard, GalleryHorizontalEnd, Trophy, FolderOpen, BookOpenText,
 } from "lucide-react";
 import { IconPickerButton, type IconChoice } from "@/components/admin/IconPicker";
 import { useServerFn } from "@tanstack/react-start";
 import { listAdmins, promoteAdminByEmail, revokeAdmin, updateAdminPassword } from "@/lib/admin.functions";
-import type { ThemeTokens, NavbarConfig } from "@/lib/site-data";
+import { cleanDocs, type Doc, type ThemeTokens, type NavbarConfig } from "@/lib/site-data";
+import { DocumentsEditor, F, InlineInput, MediaPicker, OrderButtons, UpgradeNotice, removeRow, useUploading } from "@/components/admin/shared";
+import { OverviewTab } from "@/components/admin/OverviewTab";
+import { HeroTab } from "@/components/admin/HeroTab";
+import { AwardsTab } from "@/components/admin/AwardsTab";
+import { ResearchTab } from "@/components/admin/ResearchTab";
+import { FilesTab } from "@/components/admin/FilesTab";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({ meta: [{ title: "Admin — MisterShah" }, ...NOINDEX_META] }),
   component: AdminPage,
 });
 
-type Section = "settings" | "branding" | "theme" | "navbar" | "seo" | "menu" | "sections" | "highlights" | "skills" | "experience" | "projects" | "services" | "footer" | "messages" | "email" | "env" | "admins";
+type Section = "overview" | "hero" | "awards" | "research" | "files" | "settings" | "branding" | "theme" | "navbar" | "seo" | "menu" | "sections" | "highlights" | "skills" | "experience" | "projects" | "services" | "footer" | "messages" | "email" | "env" | "admins";
 const sections: { id: Section; label: string; icon: typeof User; group: string }[] = [
+  { id: "overview",   label: "Overview",         icon: LayoutDashboard, group: "Dashboard" },
+  { id: "hero",       label: "Hero carousel",    icon: GalleryHorizontalEnd, group: "Content" },
   { id: "settings",   label: "Profile & Site",   icon: User, group: "Content" },
   { id: "branding",   label: "Logo & Branding",  icon: ImageIcon, group: "Appearance" },
   { id: "theme",      label: "Theme colors",     icon: Palette, group: "Appearance" },
@@ -49,10 +57,13 @@ const sections: { id: Section; label: string; icon: typeof User; group: string }
   { id: "highlights", label: "About highlights", icon: Sparkles, group: "Content" },
   { id: "skills",     label: "Skills",           icon: Layers, group: "Content" },
   { id: "experience", label: "Experience",       icon: Building2, group: "Content" },
+  { id: "research",   label: "Research & thesis", icon: BookOpenText, group: "Content" },
+  { id: "awards",     label: "Awards",           icon: Trophy, group: "Content" },
   { id: "projects",   label: "Projects",         icon: FolderKanban, group: "Content" },
   { id: "services",   label: "Services",         icon: Briefcase, group: "Content" },
   { id: "footer",     label: "Footer links",     icon: ExternalLink, group: "Content" },
   { id: "messages",   label: "Submissions",      icon: Inbox, group: "Inbox" },
+  { id: "files",      label: "Files & backup",   icon: FolderOpen, group: "System" },
   { id: "email",      label: "Email",            icon: Mail, group: "System" },
   { id: "env",        label: "Environment",      icon: KeyRound, group: "System" },
   { id: "admins",     label: "Admins",           icon: ShieldCheck, group: "System" },
@@ -61,7 +72,9 @@ const sections: { id: Section; label: string; icon: typeof User; group: string }
 
 function AdminPage() {
   const nav = useNavigate();
-  const [active, setActive] = useState<Section>("settings");
+  const [active, setActive] = useState<Section>(() => sections.find(s => `#${s.id}` === window.location.hash)?.id ?? "overview");
+  // Remember the open tab in the address bar, so a refresh stays where you were
+  useEffect(() => { window.history.replaceState(window.history.state, "", `#${active}`); window.scrollTo(0, 0); }, [active]);
   const current = sections.find(s => s.id === active)!;
 
   return (
@@ -81,6 +94,11 @@ function AdminPage() {
           </header>
           <main className="flex-1 overflow-auto p-4 sm:p-6 lg:p-8">
             <div className="max-w-6xl mx-auto">
+              {active === "overview"   && <OverviewTab goTo={(t) => setActive(t as Section)} />}
+              {active === "hero"       && <HeroTab />}
+              {active === "research"   && <ResearchTab />}
+              {active === "awards"     && <AwardsTab />}
+              {active === "files"      && <FilesTab />}
               {active === "settings"   && <SettingsTab />}
               {active === "branding"   && <BrandingTab />}
               {active === "theme"      && <ThemeTab />}
@@ -153,121 +171,6 @@ function AdminSidebar({ active, setActive, onSignOut, onView }: { active: Sectio
 }
 
 
-/* ---------------------- Storage helpers ---------------------- */
-const BUCKET = "portfolio";
-const SIGNED_TTL = 60 * 60 * 24 * 365 * 10; // 10 years
-
-async function signedUrlFor(path: string): Promise<string> {
-  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, SIGNED_TTL);
-  if (error) throw error;
-  return data.signedUrl;
-}
-
-async function uploadTo(folder: string, file: File): Promise<{ path: string; url: string }> {
-  const ext = file.name.split(".").pop() || "bin";
-  const path = `${folder}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
-  const { error } = await supabase.storage.from(BUCKET).upload(path, file, { upsert: true, contentType: file.type });
-  if (error) throw error;
-  const url = await signedUrlFor(path);
-  return { path, url };
-}
-
-type MediaFile = { name: string; path: string; url: string };
-
-async function listFolder(folder: string): Promise<MediaFile[]> {
-  const { data, error } = await supabase.storage.from(BUCKET).list(folder, { limit: 100, sortBy: { column: "created_at", order: "desc" } });
-  if (error) throw error;
-  const files = (data ?? []).filter(f => f.name && !f.name.startsWith("."));
-  return Promise.all(files.map(async (f) => {
-    const path = `${folder}/${f.name}`;
-    return { name: f.name, path, url: await signedUrlFor(path) };
-  }));
-}
-
-/* ---------------------- Media picker ---------------------- */
-function MediaPicker({
-  folder, accept, kind, currentUrl, onSelect,
-}: {
-  folder: string; accept: string; kind: "image" | "pdf";
-  currentUrl: string | null; onSelect: (url: string) => void;
-}) {
-  const [files, setFiles] = useState<MediaFile[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [uploading, setUploading] = useState(false);
-
-  async function refresh() {
-    setLoading(true);
-    try { setFiles(await listFolder(folder)); }
-    catch (e) { toast.error((e as Error).message); }
-    finally { setLoading(false); }
-  }
-  useEffect(() => { refresh(); /* eslint-disable-next-line */ }, [folder]);
-
-  async function onUpload(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]; if (!file) return;
-    setUploading(true);
-    try {
-      const { url } = await uploadTo(folder, file);
-      onSelect(url);
-      await refresh();
-      toast.success("Uploaded & selected — click Save to publish");
-    } catch (err) { toast.error((err as Error).message); }
-    finally { setUploading(false); e.target.value = ""; }
-  }
-
-  async function onDelete(f: MediaFile) {
-    if (!confirm(`Delete ${f.name}? This cannot be undone.`)) return;
-    const { error } = await supabase.storage.from(BUCKET).remove([f.path]);
-    if (error) { toast.error(error.message); return; }
-    toast.success("Deleted");
-    await refresh();
-  }
-
-  // match by path suffix — signed URL tokens change per generation
-  const isSelected = (f: MediaFile) => !!currentUrl && currentUrl.includes(f.path);
-
-  return (
-    <div className="space-y-3 rounded-md border border-border p-3">
-      <div className="flex items-center justify-between gap-2">
-        <div className="text-xs text-muted-foreground">{files.length} file{files.length === 1 ? "" : "s"}. Pick one to use on the site.</div>
-        <label className="cursor-pointer">
-          <input type="file" accept={accept} className="hidden" onChange={onUpload} />
-          <Button asChild variant="outline" size="sm" disabled={uploading}>
-            <span>{uploading ? <Loader2 className="animate-spin h-4 w-4 mr-2" /> : <Upload className="h-4 w-4 mr-2" />}Upload new</span>
-          </Button>
-        </label>
-      </div>
-
-      {loading ? <Loader2 className="animate-spin h-4 w-4" /> : files.length === 0 ? (
-        <div className="text-sm text-muted-foreground">No files uploaded yet.</div>
-      ) : (
-        <div className={kind === "image" ? "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3" : "space-y-2"}>
-          {files.map(f => (
-            <label key={f.path}
-              className={`relative flex ${kind === "image" ? "flex-col" : "items-center"} gap-2 cursor-pointer rounded-md border p-2 transition ${isSelected(f) ? "border-primary ring-2 ring-primary/40 bg-primary/5" : "border-border hover:border-primary/50"}`}>
-              <input type="radio" name={`media-${folder}`} className="sr-only"
-                checked={isSelected(f)} onChange={() => onSelect(f.url)} />
-              {kind === "image" ? (
-                <img src={f.url} alt={f.name} className="w-full aspect-square object-cover rounded" />
-              ) : (
-                <a href={f.url} target="_blank" rel="noreferrer" className="text-sm text-primary underline truncate flex-1"
-                  onClick={e => e.stopPropagation()}>{f.name}</a>
-              )}
-              <div className="flex items-center justify-between w-full gap-2">
-                <span className="text-[11px] text-muted-foreground truncate flex-1">{isSelected(f) ? "✓ Selected" : "Select"}</span>
-                <Button type="button" variant="ghost" size="sm" className="h-6 w-6 p-0 text-destructive"
-                  onClick={(e) => { e.preventDefault(); onDelete(f); }}>
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-            </label>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
 /* ---------------------- Settings tab ---------------------- */
 function SettingsTab() {
   const qc = useQueryClient();
@@ -279,7 +182,7 @@ function SettingsTab() {
 
   const save = useMutation({
     mutationFn: async (payload: Partial<SiteSettings>) => {
-      const { error } = await supabase.from("site_settings").update(payload).eq("id", data!.id);
+      const { error } = await supabase.from("site_settings").update(payload as never).eq("id", data!.id);
       if (error) throw error;
     },
     onSuccess: () => { toast.success("Saved"); qc.invalidateQueries({ queryKey: ["settings"] }); },
@@ -350,16 +253,17 @@ function SettingsTab() {
         </F>
       </div>
 
-      <Button onClick={() => save.mutate({ ...form, titles: titles.split(",").map(s=>s.trim()).filter(Boolean) })}
+      <Button onClick={() => {
+          // Leave the fields other tabs own (theme, navbar, SEO, logo, hero) untouched
+          const { id: _id, theme_light: _l, theme_dark: _d, navbar: _n, hero_config: _h, seo_title: _s1, seo_description: _s2, seo_og_image: _s3,
+            favicon_url: _f, logo_url: _g1, logo_text: _g2, logo_width_px: _g3, logo_show_brackets: _g4, ...mine } = form;
+          save.mutate({ ...mine, titles: titles.split(",").map(s=>s.trim()).filter(Boolean) });
+        }}
         disabled={save.isPending} className="gradient-bg text-primary-foreground border-0 gap-2">
         {save.isPending ? <Loader2 className="animate-spin h-4 w-4" /> : <Save className="h-4 w-4" />} Save changes
       </Button>
     </Card>
   );
-}
-
-function F({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div className="space-y-1.5"><Label>{label}</Label>{children}</div>;
 }
 
 /* ---------------------- SEO / Metadata tab ---------------------- */
@@ -372,7 +276,7 @@ function SeoTab() {
 
   const save = useMutation({
     mutationFn: async (payload: Partial<SiteSettings>) => {
-      const { error } = await supabase.from("site_settings").update(payload).eq("id", data!.id);
+      const { error } = await supabase.from("site_settings").update(payload as never).eq("id", data!.id);
       if (error) throw error;
     },
     onSuccess: () => { toast.success("Metadata saved"); qc.invalidateQueries({ queryKey: ["settings"] }); },
@@ -435,15 +339,22 @@ function SeoTab() {
 /* ---------------------- Menu tab ---------------------- */
 function MenuTab() {
   const qc = useQueryClient();
-  const { data: items = [] } = useQuery(navQuery);
+  // All items, including hidden ones, so they can be switched back on
+  const { data: items = [] } = useQuery({
+    queryKey: ["nav", "all"],
+    queryFn: async (): Promise<NavItem[]> => {
+      const { data, error } = await supabase.from("nav_items").select("*").order("sort_order");
+      if (error) throw error;
+      return data as NavItem[];
+    },
+  });
+  const refresh = () => qc.invalidateQueries({ queryKey: ["nav"] });
   const [label, setLabel] = useState(""); const [target, setTarget] = useState("");
 
   const add = useMutation({ mutationFn: async () => {
     const { error } = await supabase.from("nav_items").insert({ label, target, sort_order: (items.at(-1)?.sort_order ?? 0) + 10 });
     if (error) throw error;
   }, onSuccess: () => { setLabel(""); setTarget(""); qc.invalidateQueries({ queryKey: ["nav"] }); toast.success("Added"); } });
-  const del = useMutation({ mutationFn: async (id: string) => { const { error } = await supabase.from("nav_items").delete().eq("id", id); if (error) throw error; },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["nav"] }) });
   const toggle = useMutation({ mutationFn: async (it: NavItem) => { const { error } = await supabase.from("nav_items").update({ enabled: !it.enabled }).eq("id", it.id); if (error) throw error; },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["nav"] }) });
 
@@ -457,11 +368,11 @@ function MenuTab() {
       <Table>
         <TableHeader><TableRow><TableHead>Label</TableHead><TableHead>Target</TableHead><TableHead>Enabled</TableHead><TableHead></TableHead></TableRow></TableHeader>
         <TableBody>
-          {items.map(it => (
+          {items.map((it, i) => (
             <TableRow key={it.id}>
-              <TableCell>{it.label}</TableCell><TableCell>#{it.target}</TableCell>
+              <TableCell><InlineInput table="nav_items" id={it.id} field="label" value={it.label} onDone={refresh} label="Menu label" /></TableCell><TableCell><InlineInput table="nav_items" id={it.id} field="target" value={it.target} onDone={refresh} label="Section id" /></TableCell>
               <TableCell><Switch checked={it.enabled} onCheckedChange={() => toggle.mutate(it)} /></TableCell>
-              <TableCell className="text-right"><Button size="icon" variant="ghost" onClick={()=>del.mutate(it.id)}><Trash2 className="h-4 w-4" /></Button></TableCell>
+              <TableCell><div className="flex justify-end"><OrderButtons table="nav_items" items={items} index={i} onDone={refresh} /><Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Delete" onClick={() => removeRow("nav_items", it.id, `“${it.label}”`, refresh)}><Trash2 className="h-4 w-4" /></Button></div></TableCell>
             </TableRow>
           ))}
         </TableBody>
@@ -492,20 +403,21 @@ function SkillsTab() {
           }}><Plus className="h-4 w-4 mr-2" />Add category</Button>
         </div>
       </Card>
-      {cats.map(cat => (
-        <CategoryCard key={cat.id} cat={cat} skills={skills.filter(s => s.category_id === cat.id)} onChange={invalidate} />
+      {cats.map((cat, i) => (
+        <CategoryCard key={cat.id} cat={cat} order={<OrderButtons table="skill_categories" items={cats} index={i} onDone={invalidate} />} skills={skills.filter(s => s.category_id === cat.id)} onChange={invalidate} />
       ))}
     </div>
   );
 }
 
-function CategoryCard({ cat, skills, onChange }: { cat: SkillCategory; skills: Skill[]; onChange: () => void }) {
+function CategoryCard({ cat, skills, onChange, order }: { cat: SkillCategory; skills: Skill[]; onChange: () => void; order: React.ReactNode }) {
   const [name, setName] = useState(""); const [level, setLevel] = useState(80);
   return (
     <Card className="p-6 space-y-3">
       <div className="flex justify-between items-center">
-        <h3 className="font-semibold">{cat.name}</h3>
-        <Button variant="ghost" size="sm" onClick={async ()=>{ await supabase.from("skill_categories").delete().eq("id", cat.id); onChange(); }}><Trash2 className="h-4 w-4" /></Button>
+        <InlineInput table="skill_categories" id={cat.id} field="name" value={cat.name} onDone={onChange} label="Category name" className="max-w-xs font-semibold" />
+        <div className="ml-auto">{order}</div>
+        <Button variant="ghost" size="sm" aria-label="Delete" onClick={() => removeRow("skill_categories", cat.id, `“${cat.name}” and all its skills`, onChange)}><Trash2 className="h-4 w-4" /></Button>
       </div>
       <div className="flex gap-2 items-end">
         <div className="flex-1"><Label>Skill</Label><Input value={name} onChange={e=>setName(e.target.value)} placeholder="React" /></div>
@@ -517,16 +429,16 @@ function CategoryCard({ cat, skills, onChange }: { cat: SkillCategory; skills: S
           setName(""); setLevel(80); onChange();
         }}><Plus className="h-4 w-4" /></Button>
       </div>
-      <div className="grid sm:grid-cols-2 gap-2">
-        {skills.map(sk => (
-          <SkillRow key={sk.id} sk={sk} onChange={onChange} />
+      <div className="grid lg:grid-cols-2 gap-2">
+        {skills.map((sk, i) => (
+          <SkillRow key={sk.id} sk={sk} onChange={onChange} order={<OrderButtons table="skills" items={skills} index={i} onDone={onChange} />} />
         ))}
       </div>
     </Card>
   );
 }
 
-function SkillRow({ sk, onChange }: { sk: Skill; onChange: () => void }) {
+function SkillRow({ sk, onChange, order }: { sk: Skill; onChange: () => void; order: React.ReactNode }) {
   return (
     <div className="flex items-center gap-2 border border-border rounded-md p-2">
       <IconPickerButton
@@ -540,9 +452,10 @@ function SkillRow({ sk, onChange }: { sk: Skill; onChange: () => void }) {
           if (error) toast.error(error.message); else onChange();
         }}
       />
-      <span className="flex-1 text-sm">{sk.name}</span>
-      <Badge variant="secondary">{sk.level}%</Badge>
-      <Button size="icon" variant="ghost" onClick={async ()=>{ await supabase.from("skills").delete().eq("id", sk.id); onChange(); }}><Trash2 className="h-3.5 w-3.5" /></Button>
+      <InlineInput table="skills" id={sk.id} field="name" value={sk.name} onDone={onChange} label="Skill name" className="min-w-0 flex-1" />
+      <InlineInput table="skills" id={sk.id} field="level" type="number" min={0} max={100} value={sk.level} onDone={onChange} label="Skill level" className="w-16" />
+      {order}
+      <Button size="icon" variant="ghost" aria-label="Delete" onClick={() => removeRow("skills", sk.id, `“${sk.name}”`, onChange)}><Trash2 className="h-3.5 w-3.5" /></Button>
     </div>
   );
 }
@@ -581,13 +494,13 @@ function ProjectsTab() {
         <Button onClick={()=>add.mutate()} disabled={!form.title || !form.url} className="gradient-bg text-primary-foreground border-0"><Plus className="h-4 w-4 mr-2" />Add project</Button>
       </Card>
       <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {projects.map(p => <ProjectCard key={p.id} p={p} onChange={()=>qc.invalidateQueries({ queryKey: ["projects"] })} />)}
+        {projects.map((p, i) => <ProjectCard key={p.id} p={p} onChange={()=>qc.invalidateQueries({ queryKey: ["projects"] })} order={<OrderButtons table="projects" items={projects} index={i} onDone={()=>qc.invalidateQueries({ queryKey: ["projects"] })} />} />)}
       </div>
     </div>
   );
 }
 
-function ProjectCard({ p, onChange }: { p: Project; onChange: () => void }) {
+function ProjectCard({ p, onChange, order }: { p: Project; onChange: () => void; order: React.ReactNode }) {
   const [featured, setFeatured] = useState(p.featured);
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({
@@ -596,7 +509,9 @@ function ProjectCard({ p, onChange }: { p: Project; onChange: () => void }) {
     url: p.url,
     github_url: p.github_url ?? "", tags: (p.tags ?? []).join(", "),
     thumbnail_url: p.thumbnail_url ?? "",
+    documents: cleanDocs(p.documents),
   });
+  const uploading = useUploading();
   const [saving, setSaving] = useState(false);
   async function save() {
     setSaving(true);
@@ -606,7 +521,8 @@ function ProjectCard({ p, onChange }: { p: Project; onChange: () => void }) {
       url: f.url,
       github_url: f.github_url || null, thumbnail_url: f.thumbnail_url || null,
       tags: f.tags.split(",").map(s=>s.trim()).filter(Boolean),
-    }).eq("id", p.id);
+      ...(p.documents ? { documents: f.documents } : {}),
+    } as never).eq("id", p.id);
     setSaving(false);
     if (error) return toast.error(error.message);
     toast.success("Updated"); setOpen(false); onChange();
@@ -619,7 +535,7 @@ function ProjectCard({ p, onChange }: { p: Project; onChange: () => void }) {
           <h4 className="font-semibold">{p.title}</h4>
           <div className="flex gap-1">
             <Button size="icon" variant="ghost" onClick={()=>setOpen(true)}><Pencil className="h-4 w-4" /></Button>
-            <Button size="icon" variant="ghost" onClick={async ()=>{ await supabase.from("projects").delete().eq("id", p.id); onChange(); }}><Trash2 className="h-4 w-4" /></Button>
+            <Button size="icon" variant="ghost" aria-label="Delete" onClick={() => removeRow("projects", p.id, `“${p.title}”`, onChange)}><Trash2 className="h-4 w-4" /></Button>
           </div>
         </div>
         <p className="text-xs text-muted-foreground line-clamp-2">{p.description}</p>
@@ -627,6 +543,7 @@ function ProjectCard({ p, onChange }: { p: Project; onChange: () => void }) {
         <div className="flex items-center gap-2 pt-2">
           <Switch checked={featured} onCheckedChange={async (v)=>{ setFeatured(v); await supabase.from("projects").update({ featured: v }).eq("id", p.id); onChange(); }} />
           <span className="text-xs">Featured</span>
+          <div className="ml-auto">{order}</div>
         </div>
       </div>
       <Dialog open={open} onOpenChange={setOpen}>
@@ -636,14 +553,20 @@ function ProjectCard({ p, onChange }: { p: Project; onChange: () => void }) {
             <div><Label>Title</Label><Input value={f.title} onChange={e=>setF({...f, title:e.target.value})} /></div>
             <div><Label>Live URL</Label><Input value={f.url} onChange={e=>setF({...f, url:e.target.value})} /></div>
             <div><Label>GitHub URL</Label><Input value={f.github_url} onChange={e=>setF({...f, github_url:e.target.value})} /></div>
-            <div><Label>Thumbnail URL (leave blank to auto-fetch)</Label><Input value={f.thumbnail_url} onChange={e=>setF({...f, thumbnail_url:e.target.value})} /></div>
+            <F label="Thumbnail (upload or pick; leave empty for an automatic screenshot)">
+              <MediaPicker folder="project-thumbnails" accept="image/*" kind="image" currentUrl={f.thumbnail_url || null} onSelect={(url) => setF({ ...f, thumbnail_url: url })} />
+              {f.thumbnail_url && <Button type="button" variant="outline" size="sm" onClick={() => setF({ ...f, thumbnail_url: "" })}>Use automatic screenshot</Button>}
+            </F>
+            <F label="Documents (reports, papers, slides…)">
+              {p.documents ? <DocumentsEditor value={f.documents} onChange={(documents) => setF({ ...f, documents })} folder={`projects/${p.id}`} /> : <UpgradeNotice feature="Attaching documents" />}
+            </F>
             <div><Label>Tags (comma-separated)</Label><Input value={f.tags} onChange={e=>setF({...f, tags:e.target.value})} /></div>
             <div><Label>Short description (card)</Label><Textarea rows={3} value={f.description} onChange={e=>setF({...f, description:e.target.value})} /></div>
             <div><Label>Long description (View popup)</Label><Textarea rows={6} value={f.long_description} onChange={e=>setF({...f, long_description:e.target.value})} placeholder="Full project details, features, tech notes… line breaks supported." /></div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={()=>setOpen(false)}>Cancel</Button>
-            <Button onClick={save} disabled={saving} className="gradient-bg text-primary-foreground border-0">{saving ? <Loader2 className="animate-spin h-4 w-4 mr-2"/> : <Save className="h-4 w-4 mr-2" />}Save</Button>
+            <Button onClick={save} disabled={saving || uploading} className="gradient-bg text-primary-foreground border-0">{saving ? <Loader2 className="animate-spin h-4 w-4 mr-2"/> : <Save className="h-4 w-4 mr-2" />}Save</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -680,13 +603,13 @@ function ServicesTab() {
         <Button onClick={()=>add.mutate()} disabled={!form.title || !form.description} className="gradient-bg text-primary-foreground border-0"><Plus className="h-4 w-4 mr-2" />Add service</Button>
       </Card>
       <div className="grid md:grid-cols-2 gap-4">
-        {services.map(s => <ServiceCard key={s.id} s={s} onChange={()=>qc.invalidateQueries({ queryKey: ["services"] })} />)}
+        {services.map((s, i) => <ServiceCard key={s.id} s={s} onChange={()=>qc.invalidateQueries({ queryKey: ["services"] })} order={<OrderButtons table="services" items={services} index={i} onDone={()=>qc.invalidateQueries({ queryKey: ["services"] })} />} />)}
       </div>
     </div>
   );
 }
 
-function ServiceCard({ s, onChange }: { s: Service; onChange: () => void }) {
+function ServiceCard({ s, onChange, order }: { s: Service; onChange: () => void; order: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({
     title: s.title, description: s.description ?? "", starting_price: s.starting_price ?? "",
@@ -708,8 +631,9 @@ function ServiceCard({ s, onChange }: { s: Service; onChange: () => void }) {
       <div className="flex justify-between items-start">
         <h4 className="font-semibold">{s.title}</h4>
         <div className="flex gap-1">
+          {order}
           <Button size="icon" variant="ghost" onClick={()=>setOpen(true)}><Pencil className="h-4 w-4" /></Button>
-          <Button size="icon" variant="ghost" onClick={async ()=>{ await supabase.from("services").delete().eq("id", s.id); onChange(); }}><Trash2 className="h-4 w-4" /></Button>
+          <Button size="icon" variant="ghost" aria-label="Delete" onClick={() => removeRow("services", s.id, `“${s.title}”`, onChange)}><Trash2 className="h-4 w-4" /></Button>
         </div>
       </div>
       <p className="text-xs text-muted-foreground">{s.description}</p>
@@ -757,12 +681,12 @@ function MessagesTab() {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <Card className="p-4"><div className="text-xs text-muted-foreground">Total submissions</div><div className="text-2xl font-bold">{total}</div></Card>
         <Card className="p-4"><div className="text-xs text-muted-foreground">Last 24 hours</div><div className="text-2xl font-bold">{last24}</div></Card>
-        <Card className="p-4"><div className="text-xs text-muted-foreground">This session</div><div className="text-2xl font-bold gradient-text">{msgs.filter(m => !m.replied).length || total}</div></Card>
-        <Card className="p-4"><div className="text-xs text-muted-foreground">Inbox</div><div className="text-sm font-medium truncate">muhammadshah.10226@gmail.com</div></Card>
+        <Card className="p-4"><div className="text-xs text-muted-foreground">Waiting for you</div><div className="text-2xl font-bold gradient-text">{msgs.filter(m => (m.status ?? "new") === "new").length}</div></Card>
+        <Card className="p-4"><div className="text-xs text-muted-foreground">Replied</div><div className="text-2xl font-bold">{msgs.filter(m => m.status === "replied").length}</div></Card>
       </div>
 
       <Card className="p-4">
-        <p className="text-sm text-muted-foreground">Every Get In Touch and Get Quote submission is captured below with the full details the visitor provided. Set up an email domain in Cloud → Emails to also receive a copy in your inbox.</p>
+        <p className="text-sm text-muted-foreground">Every Get In Touch and Get Quote submission is captured below with the full details the visitor provided. Connect Gmail or Resend in the Email tab to also receive a copy in your inbox.</p>
       </Card>
 
       {msgs.length === 0 && (
@@ -839,7 +763,7 @@ function SubmissionCard({ m, onChange }: { m: any; onChange: () => void }) {
           <Button size="sm" variant="outline" onClick={()=>setOpen(true)}><Pencil className="h-4 w-4 mr-1" />Edit</Button>
           <Button asChild size="sm" variant="outline"><a href={`mailto:${m.email}?subject=Re: ${encodeURIComponent(m.subject || "Your inquiry")}`}>Reply</a></Button>
           {m.phone && <Button asChild size="sm" variant="outline"><a href={`https://wa.me/${m.phone.replace(/\D/g,"")}`} target="_blank" rel="noreferrer">WhatsApp</a></Button>}
-          <Button size="icon" variant="ghost" onClick={async ()=>{ await supabase.from("contact_submissions").delete().eq("id", m.id); onChange(); toast.success("Deleted"); }}><Trash2 className="h-4 w-4" /></Button>
+          <Button size="icon" variant="ghost" aria-label="Delete" onClick={() => removeRow("contact_submissions", m.id, `the message from ${m.full_name}`, onChange)}><Trash2 className="h-4 w-4" /></Button>
         </div>
       </div>
 
@@ -922,7 +846,7 @@ function normalizeAdminFooterUrl(url: string, icon: string) {
 function FooterLinksTab() {
   const qc = useQueryClient();
   const { data: links = [], isLoading } = useQuery({
-    ...footerLinksQuery,
+    queryKey: ["footer_links", "all"],
     queryFn: async (): Promise<FooterLink[]> => {
       const { data, error } = await supabase.from("footer_links").select("*").order("sort_order");
       if (error) throw error;
@@ -1002,7 +926,7 @@ function FooterLinkCard({ link, onChange }: { link: FooterLink; onChange: () => 
         </div>
         <div className="flex gap-1 shrink-0">
           <Button size="icon" variant="ghost" onClick={()=>setOpen(true)}><Pencil className="h-4 w-4" /></Button>
-          <Button size="icon" variant="ghost" onClick={async ()=>{ await supabase.from("footer_links").delete().eq("id", link.id); onChange(); toast.success("Deleted"); }}><Trash2 className="h-4 w-4" /></Button>
+          <Button size="icon" variant="ghost" aria-label="Delete" onClick={() => removeRow("footer_links", link.id, `“${link.label}”`, onChange)}><Trash2 className="h-4 w-4" /></Button>
         </div>
       </div>
       <div className="flex items-center gap-2">
@@ -1068,13 +992,13 @@ function HighlightsTab() {
       </Card>
 
       <div className="grid md:grid-cols-2 gap-4">
-        {items.map(h => <HighlightCard key={h.id} h={h} onChange={invalidate} />)}
+        {items.map((h, i) => <HighlightCard key={h.id} h={h} onChange={invalidate} order={<OrderButtons table="about_highlights" items={items} index={i} onDone={invalidate} />} />)}
       </div>
     </div>
   );
 }
 
-function HighlightCard({ h, onChange }: { h: AboutHighlight; onChange: () => void }) {
+function HighlightCard({ h, onChange, order }: { h: AboutHighlight; onChange: () => void; order: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ title: h.title, description: h.description, icon: h.icon });
   const [saving, setSaving] = useState(false);
@@ -1094,8 +1018,9 @@ function HighlightCard({ h, onChange }: { h: AboutHighlight; onChange: () => voi
           <p className="text-xs text-muted-foreground mt-1">{h.description}</p>
         </div>
         <div className="flex gap-1 shrink-0">
+          {order}
           <Button size="icon" variant="ghost" onClick={()=>setOpen(true)}><Pencil className="h-4 w-4" /></Button>
-          <Button size="icon" variant="ghost" onClick={async ()=>{ await supabase.from("about_highlights" as any).delete().eq("id", h.id); onChange(); }}><Trash2 className="h-4 w-4" /></Button>
+          <Button size="icon" variant="ghost" aria-label="Delete" onClick={() => removeRow("about_highlights", h.id, `“${h.title}”`, onChange)}><Trash2 className="h-4 w-4" /></Button>
         </div>
       </div>
       <Dialog open={open} onOpenChange={setOpen}>
@@ -1147,11 +1072,12 @@ function SectionsTab() {
     <Card className="p-6 space-y-4">
       <div>
         <h3 className="font-semibold">Page sections</h3>
-        <p className="text-sm text-muted-foreground">Show or hide each landing-page section and reorder them. Changes appear immediately on the site.</p>
+        <p className="text-sm text-muted-foreground">Show, hide, reorder and retitle every section of the page. Leave a heading box empty to use the built-in text.</p>
       </div>
       <div className="space-y-2">
         {items.map((it, i) => (
-          <div key={it.id} className="flex items-center gap-3 border border-border rounded-md p-3 bg-card">
+          <div key={it.id} className="border border-border rounded-md bg-card">
+          <div className="flex items-center gap-3 p-3">
             <span className="text-xs text-muted-foreground w-6">#{i + 1}</span>
             <div className="flex-1 min-w-0">
               <div className="text-sm font-medium">{it.label}</div>
@@ -1164,10 +1090,37 @@ function SectionsTab() {
               <span className="text-xs w-14">{it.enabled ? "Visible" : "Hidden"}</span>
             </div>
           </div>
+          {it.key !== "hero" && it.title !== undefined && <SectionHeadingForm it={it} onDone={invalidate} />}
+          </div>
         ))}
         {items.length === 0 && <div className="text-sm text-muted-foreground">No sections yet.</div>}
       </div>
     </Card>
+  );
+}
+
+function SectionHeadingForm({ it, onDone }: { it: PageSection; onDone: () => void }) {
+  const [f, setF] = useState({ eyebrow: it.eyebrow ?? "", title: it.title ?? "", highlight: it.highlight ?? "", subtitle: it.subtitle ?? "" });
+  const [saving, setSaving] = useState(false);
+  async function save() {
+    setSaving(true);
+    const row = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim() || null]));
+    const { error } = await supabase.from("page_sections" as any).update(row).eq("id", it.id);
+    setSaving(false);
+    if (error) return toast.error(error.message);
+    toast.success("Heading saved"); onDone();
+  }
+  return (
+    <details className="border-t border-border px-3 py-2">
+      <summary className="cursor-pointer text-xs font-medium text-muted-foreground">Edit heading text</summary>
+      <div className="grid sm:grid-cols-2 gap-3 py-3">
+        <F label="Small label above"><Input value={f.eyebrow} onChange={e=>setF({...f, eyebrow:e.target.value})} /></F>
+        <F label="Heading"><Input value={f.title} onChange={e=>setF({...f, title:e.target.value})} /></F>
+        <F label="Colourful ending"><Input value={f.highlight} onChange={e=>setF({...f, highlight:e.target.value})} /></F>
+        <F label="Text below"><Input value={f.subtitle} onChange={e=>setF({...f, subtitle:e.target.value})} /></F>
+        <Button size="sm" onClick={save} disabled={saving} className="w-fit">Save heading</Button>
+      </div>
+    </details>
   );
 }
 
@@ -1178,13 +1131,14 @@ function ExperienceTab() {
   const [form, setForm] = useState({
     title: "", organization: "", employment_type: "Internship",
     location: "", start_date: "", end_date: "", current: false,
-    description: "", long_description: "", tech_stack: "", url: "", logo_url: "",
+    description: "", long_description: "", tech_stack: "", url: "", logo_url: "", documents: [] as Doc[],
   });
   // Per-session scratch folder so logos uploaded while adding a new experience
   // stay scoped to that draft and don't leak into other experience pickers.
   const [newFolderId, setNewFolderId] = useState(() => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now())));
   const invalidate = () => qc.invalidateQueries({ queryKey: ["experiences"] });
 
+  const uploading = useUploading();
   async function add() {
     if (!form.title || !form.organization) return;
     const { error } = await supabase.from("experiences" as any).insert({
@@ -1199,10 +1153,11 @@ function ExperienceTab() {
       tech_stack: form.tech_stack.split(",").map(s => s.trim()).filter(Boolean),
       url: form.url || null,
       logo_url: form.logo_url || null,
+      ...(form.documents.length ? { documents: form.documents } : {}),
       sort_order: (items.at(-1)?.sort_order ?? 0) + 10,
     });
     if (error) return toast.error(error.message);
-    setForm({ title:"", organization:"", employment_type:"Internship", location:"", start_date:"", end_date:"", current:false, description:"", long_description:"", tech_stack:"", url:"", logo_url:"" });
+    setForm({ title:"", organization:"", employment_type:"Internship", location:"", start_date:"", end_date:"", current:false, description:"", long_description:"", tech_stack:"", url:"", logo_url:"", documents: [] });
     setNewFolderId((typeof crypto !== "undefined" && "randomUUID" in crypto) ? crypto.randomUUID() : String(Date.now()));
     invalidate(); toast.success("Experience added");
   }
@@ -1233,18 +1188,21 @@ function ExperienceTab() {
             currentUrl={form.logo_url}
             onSelect={(url) => setForm({ ...form, logo_url: url })} />
         </F>
+        <F label="Certificates & documents (visitors can open these)">
+          <DocumentsEditor value={form.documents} onChange={(documents) => setForm({ ...form, documents })} folder="experience" />
+        </F>
 
-        <Button onClick={add} disabled={!form.title || !form.organization} className="gradient-bg text-primary-foreground border-0"><Plus className="h-4 w-4 mr-2" />Add experience</Button>
+        <Button onClick={add} disabled={uploading || !form.title || !form.organization} className="gradient-bg text-primary-foreground border-0"><Plus className="h-4 w-4 mr-2" />Add experience</Button>
       </Card>
 
       <div className="grid md:grid-cols-2 gap-4">
-        {items.map(e => <ExperienceEditCard key={e.id} e={e} onChange={invalidate} />)}
+        {items.map((e, i) => <ExperienceEditCard key={e.id} e={e} onChange={invalidate} order={<OrderButtons table="experiences" items={items} index={i} onDone={invalidate} />} />)}
       </div>
     </div>
   );
 }
 
-function ExperienceEditCard({ e, onChange }: { e: Experience; onChange: () => void }) {
+function ExperienceEditCard({ e, onChange, order }: { e: Experience; onChange: () => void; order: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({
     title: e.title, organization: e.organization,
@@ -1257,8 +1215,9 @@ function ExperienceEditCard({ e, onChange }: { e: Experience; onChange: () => vo
     tech_stack: (e.tech_stack ?? []).join(", "),
     url: e.url ?? "",
     logo_url: e.logo_url ?? "",
-    sort_order: e.sort_order,
+    documents: cleanDocs(e.documents),
   });
+  const uploading = useUploading();
   const [saving, setSaving] = useState(false);
 
   async function save() {
@@ -1275,7 +1234,7 @@ function ExperienceEditCard({ e, onChange }: { e: Experience; onChange: () => vo
       tech_stack: f.tech_stack.split(",").map(s => s.trim()).filter(Boolean),
       url: f.url || null,
       logo_url: f.logo_url || null,
-      sort_order: f.sort_order,
+      ...(e.documents ? { documents: f.documents } : {}),
     }).eq("id", e.id);
     setSaving(false);
     if (error) return toast.error(error.message);
@@ -1298,8 +1257,9 @@ function ExperienceEditCard({ e, onChange }: { e: Experience; onChange: () => vo
           </div>
         </div>
         <div className="flex gap-1 shrink-0">
+          {order}
           <Button size="icon" variant="ghost" onClick={()=>setOpen(true)}><Pencil className="h-4 w-4" /></Button>
-          <Button size="icon" variant="ghost" onClick={async ()=>{ await supabase.from("experiences" as any).delete().eq("id", e.id); onChange(); }}><Trash2 className="h-4 w-4" /></Button>
+          <Button size="icon" variant="ghost" aria-label="Delete" onClick={() => removeRow("experiences", e.id, `“${e.title}”`, onChange)}><Trash2 className="h-4 w-4" /></Button>
         </div>
       </div>
       {e.tech_stack.length > 0 && (
@@ -1323,16 +1283,18 @@ function ExperienceEditCard({ e, onChange }: { e: Experience; onChange: () => vo
             <div><Label>Tech stack (comma-separated)</Label><Input value={f.tech_stack} onChange={ev=>setF({...f, tech_stack:ev.target.value})} /></div>
             <div><Label>Short description</Label><Textarea rows={2} value={f.description} onChange={ev=>setF({...f, description:ev.target.value})} /></div>
             <div><Label>Long description (popup)</Label><Textarea rows={6} value={f.long_description} onChange={ev=>setF({...f, long_description:ev.target.value})} /></div>
-            <div><Label>Display order</Label><Input type="number" value={f.sort_order} onChange={ev=>setF({...f, sort_order:Number(ev.target.value)})} /></div>
             <F label="Organization logo (only pics uploaded for this entry)">
               <MediaPicker folder={`experience-logos/${e.id}`} accept="image/*" kind="image"
                 currentUrl={f.logo_url}
                 onSelect={(url) => setF({ ...f, logo_url: url })} />
             </F>
+            <F label="Certificates & documents (visitors can open these)">
+              {e.documents ? <DocumentsEditor value={f.documents} onChange={(documents) => setF({ ...f, documents })} folder={`experience/${e.id}`} /> : <UpgradeNotice feature="Attaching documents" />}
+            </F>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={()=>setOpen(false)}>Cancel</Button>
-            <Button onClick={save} disabled={saving} className="gradient-bg text-primary-foreground border-0">{saving ? <Loader2 className="animate-spin h-4 w-4 mr-2"/> : <Save className="h-4 w-4 mr-2" />}Save</Button>
+            <Button onClick={save} disabled={saving || uploading} className="gradient-bg text-primary-foreground border-0">{saving ? <Loader2 className="animate-spin h-4 w-4 mr-2"/> : <Save className="h-4 w-4 mr-2" />}Save</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1805,22 +1767,58 @@ const THEME_TOKEN_KEYS: (keyof ThemeTokens)[] = [
   "primary", "primary-foreground", "secondary", "secondary-foreground",
   "muted", "muted-foreground", "accent", "accent-foreground",
   "destructive", "destructive-foreground", "border", "input", "ring",
+  "g1", "g2", "g3",
 ];
 
+/** Hex versions of the palette in src/styles.css, shown as the starting values. */
 const BUILT_IN_THEME_DEFAULTS: Record<"light" | "dark", Record<string, string>> = {
   light: {
-    background: "#f9fcff", foreground: "#0f1624", card: "#ffffff", "card-foreground": "#0f1624",
-    popover: "#ffffff", "popover-foreground": "#0f1624", primary: "#0085b9", "primary-foreground": "#f9fcff",
-    secondary: "#eaeff5", "secondary-foreground": "#0f1624", muted: "#edf2f8", "muted-foreground": "#5d646f",
-    accent: "#8843db", "accent-foreground": "#f9fcff", destructive: "#e62b34", "destructive-foreground": "#f9fcff",
-    border: "#d9dfe5", input: "#e0e5eb", ring: "#0085b9",
+    "background": "#f4f3fd",
+    "foreground": "#13122c",
+    "card": "#ffffff",
+    "card-foreground": "#13122c",
+    "popover": "#ffffff",
+    "popover-foreground": "#13122c",
+    "primary": "#6b2ae3",
+    "primary-foreground": "#fcfcfc",
+    "secondary": "#ecebfa",
+    "secondary-foreground": "#13122c",
+    "muted": "#ecebfa",
+    "muted-foreground": "#4f506b",
+    "accent": "#e9e7fc",
+    "accent-foreground": "#13122c",
+    "destructive": "#db1a2b",
+    "destructive-foreground": "#fcfcfc",
+    "border": "#dcd6ea",
+    "input": "#cbc2e0",
+    "ring": "#6b2ae3",
+    "g1": "#7920f1",
+    "g2": "#0079d0",
+    "g3": "#d90086",
   },
   dark: {
-    background: "#040915", foreground: "#f0f6fc", card: "#0d1321", "card-foreground": "#f0f6fc",
-    popover: "#0d1321", "popover-foreground": "#f0f6fc", primary: "#13dcf6", "primary-foreground": "#040915",
-    secondary: "#181f2e", "secondary-foreground": "#f0f6fc", muted: "#141a29", "muted-foreground": "#979fab",
-    accent: "#a664fe", "accent-foreground": "#f0f6fc", destructive: "#f94144", "destructive-foreground": "#f0f6fc",
-    border: "#ffffff", input: "#ffffff", ring: "#13dcf6",
+    "background": "#06070f",
+    "foreground": "#f4f5f9",
+    "card": "#0d0e19",
+    "card-foreground": "#f4f5f9",
+    "popover": "#0d0e19",
+    "popover-foreground": "#f4f5f9",
+    "primary": "#9e7aff",
+    "primary-foreground": "#fcfcfc",
+    "secondary": "#161722",
+    "secondary-foreground": "#f4f5f9",
+    "muted": "#161722",
+    "muted-foreground": "#a1a4b2",
+    "accent": "#1a1c28",
+    "accent-foreground": "#f4f5f9",
+    "destructive": "#f14445",
+    "destructive-foreground": "#fcfcfc",
+    "border": "#23242f",
+    "input": "#2a2b36",
+    "ring": "#9e7aff",
+    "g1": "#ab88ff",
+    "g2": "#00d5ef",
+    "g3": "#ff78be",
   },
 };
 

@@ -1,6 +1,6 @@
 // SEO helpers: default metadata, absolute URLs and JSON-LD structured data.
 // The live site URL comes from VITE_SITE_URL (e.g. https://mistershah.com).
-import type { SiteSettings, Project, Experience, FooterLink } from "./site-data";
+import type { SiteSettings, Project, Experience, FooterLink, Award, Publication } from "./site-data";
 
 export const SITE_URL = String(import.meta.env.VITE_SITE_URL ?? "").trim().replace(/\/+$/, "");
 
@@ -48,6 +48,8 @@ type HomeSeoData = {
   experiences: Experience[];
   footerLinks: FooterLink[];
   skillNames: string[];
+  awards: Award[];
+  publications: Publication[];
 };
 
 /** Build title/description/image for the home page, honouring Admin → SEO fields. */
@@ -89,6 +91,7 @@ export function buildHomeJsonLd(d: HomeSeoData) {
       : {}),
     ...(sameAs.length ? { sameAs } : {}),
     ...(d.skillNames.length ? { knowsAbout: d.skillNames.slice(0, 40) } : {}),
+    ...(d.awards.length ? { award: d.awards.map((a) => [a.title, a.issuer, a.date_label].filter(Boolean).join(", ")) } : {}),
     ...(currentJob
       ? { worksFor: { "@type": "Organization", name: currentJob.organization, ...(currentJob.url ? { url: currentJob.url } : {}) } }
       : {}),
@@ -134,6 +137,19 @@ export function buildHomeJsonLd(d: HomeSeoData) {
           creator: { "@id": person["@id"] },
         },
       })),
+    });
+  }
+
+  for (const p of d.publications) {
+    graph.push({
+      "@type": /thesis/i.test(p.type) ? "Thesis" : "ScholarlyArticle",
+      name: p.title, headline: p.title,
+      author: p.authors.split(/,\s*/).filter(Boolean).map((a) => ({ "@type": "Person", name: a })),
+      ...(p.abstract ? { abstract: p.abstract } : {}),
+      ...(p.keywords.length ? { keywords: p.keywords.join(", ") } : {}),
+      ...(p.status ? { creativeWorkStatus: p.status } : {}),
+      ...(p.url ? { url: p.url } : {}),
+      about: { "@id": person["@id"] },
     });
   }
 

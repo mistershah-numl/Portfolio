@@ -1,5 +1,7 @@
 import { useEffect, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
+import { pageSectionsQuery } from "@/lib/site-data";
 
 export function Container({ className, children }: { className?: string; children: ReactNode }) {
   return <div className={cn("mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8", className)}>{children}</div>;
@@ -27,16 +29,28 @@ export function Badge({ children, className }: { children: ReactNode; className?
   );
 }
 
+/** Headings typed in Admin → Page sections replace the built-in ones. */
+export function useSectionCopy(key: string) {
+  const { data = [] } = useQuery(pageSectionsQuery);
+  return data.find((s) => s.key === key);
+}
+
 export function Section({
-  id, eyebrow, title, highlight, subtitle, children, className,
+  id, children, className, ...defaults
 }: { id: string; eyebrow: string; title: ReactNode; highlight?: string; subtitle?: ReactNode; children: ReactNode; className?: string }) {
+  const own = useSectionCopy(id);
+  const eyebrow = own?.eyebrow || defaults.eyebrow;
+  const subtitle = own?.subtitle || defaults.subtitle;
+  const custom = !!(own?.title || own?.highlight);
+  const title = custom ? own?.title : defaults.title;
+  const highlight = custom ? own?.highlight : defaults.highlight;
   return (
     <section id={id} className={cn("relative py-16 sm:py-24", className)}>
       <Container>
         <Reveal className="mx-auto mb-12 max-w-2xl text-center sm:mb-14">
           <Badge><span className="h-1.5 w-1.5 rounded-full bg-gradient-to-r from-g1 to-g2" />{eyebrow}</Badge>
           <h2 className="mt-5 text-3xl font-semibold tracking-tight text-balance sm:text-5xl sm:leading-[1.1]">
-            {title}{highlight && <> <span className="text-gradient">{highlight}</span></>}
+            {title}{highlight && <>{title ? " " : ""}<span className="text-gradient">{highlight}</span></>}
           </h2>
           {subtitle && <p className="mt-4 text-base leading-relaxed text-muted-foreground sm:text-lg">{subtitle}</p>}
         </Reveal>

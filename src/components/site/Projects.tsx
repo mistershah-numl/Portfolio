@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ArrowUpRight, ExternalLink, Github, Sparkles } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { projectsQuery, settingsQuery, autoThumbnail, type Project } from "@/lib/site-data";
+import { DocumentLinks } from "./Documents";
 import { Card, Chip, Reveal, Section, btn } from "./primitives";
 
 function Thumb({ p, className = "" }: { p: Project; className?: string }) {
@@ -21,7 +22,7 @@ export function Projects() {
   const { data: s } = useQuery(settingsQuery);
   const [active, setActive] = useState<Project | null>(null);
   const cols = Math.min(4, Math.max(1, s?.projects_columns ?? 3));
-  const grid = cols >= 3 ? "sm:grid-cols-2 lg:grid-cols-3" : cols === 2 ? "sm:grid-cols-2" : "";
+  const grid = cols === 4 ? "sm:grid-cols-2 lg:grid-cols-4" : cols === 3 ? "sm:grid-cols-2 lg:grid-cols-3" : cols === 2 ? "sm:grid-cols-2" : "";
   if (!projects.length) return null;
 
   return (
@@ -51,6 +52,7 @@ export function Projects() {
                     {p.tags.length > 4 && <Chip>+{p.tags.length - 4}</Chip>}
                   </div>
                 )}
+                <DocumentLinks docs={p.documents} owner={p.title} className="mt-4" />
                 <div className="mt-auto flex gap-2 pt-5">
                   <a href={p.url} target="_blank" rel="noreferrer" className={`${btn.ghost} flex-1 py-2.5`}>Live demo <ExternalLink className="h-4 w-4" /></a>
                   {p.github_url && (
@@ -75,6 +77,7 @@ export function Projects() {
                 </DialogHeader>
                 {active.long_description && <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-muted-foreground">{active.long_description}</p>}
                 {active.tags.length > 0 && <div className="flex flex-wrap gap-1.5">{active.tags.map((t) => <Chip key={t}>{t}</Chip>)}</div>}
+                <DocumentLinks docs={active.documents} owner={active.title} />
                 <div className="flex flex-wrap gap-3 border-t pt-5">
                   <a href={active.url} target="_blank" rel="noreferrer" className={btn.glow}>Live demo <ExternalLink className="h-4 w-4" /></a>
                   {active.github_url && <a href={active.github_url} target="_blank" rel="noreferrer" className={btn.ghost}><Github className="h-4 w-4" /> Source code</a>}
